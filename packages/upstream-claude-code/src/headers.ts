@@ -26,25 +26,20 @@ const STAINLESS_PACKAGE_VERSION = '0.128.0';
 
 // Stable subset of `X-Stainless-*` headers shared across both model groups.
 // `X-Stainless-OS` keeps its uppercase 'Linux' value verbatim — the real CLI
-// emits it that way. OS / Arch / Runtime values verified against the macOS
-// arm64 CC binary 2026-06-19; cross-platform CC builds (Windows / x86_64)
-// would emit different values, so re-capture on any platform bump.
-//
-// `X-Stainless-Helper-Method: stream` is always set: every /v1/messages
-// call we make to Anthropic is a streaming call (see `wireBody.stream =
-// true` in fetch.ts), so this matches real CC's wire output captured in
-// `@anthropic-ai/claude-code@2.1.10` cli.js and sub2api's pinned set
-// (gateway_service.go:7427-7429 / allowedHeaders list at :432).
+// emits it that way. `X-Stainless-Runtime-Version` is aligned with live
+// `claude-cli/2.1.333` traffic (`v26.12.1`), which no longer emits
+// `X-Stainless-Helper-Method`.
+// https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml
+// https://github.com/router-for-me/CLIProxyAPI/pull/1750
 const STAINLESS_BASE = {
   'X-Stainless-Lang': 'js',
   'X-Stainless-Package-Version': STAINLESS_PACKAGE_VERSION,
   'X-Stainless-OS': 'Linux',
   'X-Stainless-Arch': 'arm64',
   'X-Stainless-Runtime': 'node',
-  'X-Stainless-Runtime-Version': 'v24.3.0',
+  'X-Stainless-Runtime-Version': 'v26.12.1',
   'X-Stainless-Retry-Count': '0',
   'X-Stainless-Timeout': '600',
-  'X-Stainless-Helper-Method': 'stream',
 } as const;
 
 const BASE_HEADERS = {

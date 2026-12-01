@@ -1,5 +1,6 @@
 import { ensureClaudeCodeAccessToken, invalidateClaudeCodeAccessToken, type EnsuredAccessToken } from './access-token.ts';
 import { ClaudeCodeOAuthSessionTerminatedError } from './auth/oauth.ts';
+import { parseMetadataUserID } from './detection.ts';
 import { pickClaudeCodeHeaders } from './headers.ts';
 import { logWarn, logInfo } from './log.ts';
 import type { ClaudeCodeUpstreamData } from './models.ts';
@@ -416,7 +417,13 @@ const performUpstreamCall = async (
     if (!('content-type' in passthrough)) passthrough['content-type'] = 'application/json';
     headers = { ...passthrough, authorization: `Bearer ${accessToken.entry.token}` };
   } else {
-    headers = { ...pickClaudeCodeHeaders(upstreamModelId), authorization: `Bearer ${accessToken.entry.token}` };
+    const rawUserId = opts.body.metadata?.user_id;
+    const sessionId = typeof rawUserId === 'string' ? parseMetadataUserID(rawUserId)?.sessionId : undefined;
+    headers = {
+      ...pickClaudeCodeHeaders(upstreamModelId),
+      ...(sessionId ? { 'x-claude-code-session-id': sessionId } : {}),
+      authorization: `Bearer ${accessToken.entry.token}`,
+    };
   }
 
   // Force stream:true regardless of caller intent. The streaming envelope is
