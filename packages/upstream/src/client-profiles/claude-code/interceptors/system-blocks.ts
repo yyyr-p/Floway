@@ -27,6 +27,10 @@ import type { AnthropicMessagesPayload, AnthropicMessagesTextBlockParam } from '
 export const IDENTITY_BLOCK: AnthropicMessagesTextBlockParam = {
   type: 'text',
   text: "You are Claude Code, Anthropic's official CLI for Claude.",
+  // Matches live `claude-cli/2.1.333` wire captures: `system[1]` carries an
+  // ephemeral cache breakpoint without an explicit `ttl` field.
+  // https://harness.dtmont.com/claude-code/system-prompt/
+  cache_control: { type: 'ephemeral' },
 };
 
 // `system[2]` boilerplate carried alongside the identity block on the
@@ -68,12 +72,11 @@ IMPORTANT: You must NEVER generate or guess URLs for the user unless you are con
  - When referencing specific functions or pieces of code include the pattern file_path:line_number to allow the user to easily navigate to the source code location.
  - When referencing GitHub issues or pull requests, use the owner/repo#123 format (e.g. anthropics/claude-code#100) so they render as clickable links.
  - Do not use a colon before tool calls. Your tool calls may not be shown directly in the output, so text like "Let me read the file:" followed by a read tool call should just be "Let me read the file." with a period.`,
-  // The explicit `ttl: '5m'` matches sub2api's `gateway_service.go:4350-4357`.
-  // Real CC at v2.1.181 ships `'1h'` to amortize the cache across the user's
-  // session; sub2api deliberately picks `'5m'` to keep the cached prefix
-  // active across in-flight conversation turns without burning the 1h
-  // quota window — same trade-off we want for a multi-tenant gateway.
-  cache_control: { type: 'ephemeral', ttl: '5m' },
+  // Matches live `claude-cli/2.1.333` wire captures: ephemeral breakpoint
+  // without an explicit `ttl` field (defaults to 5m on Anthropic and avoids
+  // requiring `extended-cache-ttl` support on relays).
+  // https://harness.dtmont.com/claude-code/system-prompt/
+  cache_control: { type: 'ephemeral' },
 };
 
 // Lean-layout `system[2]` boilerplate for Claude models carrying Claude Code's
@@ -94,7 +97,7 @@ IMPORTANT: Assist with authorized security testing, defensive security, CTF chal
 # Harness
  - Text you output outside of tool use is displayed to the user as Github-flavored markdown in a terminal.
  - Reference code as \`file_path:line_number\` — it's clickable.`,
-  cache_control: { type: 'ephemeral', ttl: '5m' },
+  cache_control: { type: 'ephemeral' },
 };
 
 // Matches Claude model IDs that select Claude Code's Lean prompt layout in
@@ -155,6 +158,122 @@ export const computeCcVersionFingerprint = (version: string, body: AnthropicMess
   input.set(chars, salt.length);
   input.set(ver, salt.length + chars.length);
   return bytesToHex(sha256(input)).slice(0, 3);
+};
+
+// Anthropic's prompt-caching API rejects requests that carry more than four
+// `cache_control` markers; the docs state "the API enforces a maximum of 4
+// cache points per request" and the budget is shared across system blocks,
+// tools, and message content blocks. Reference:
+// https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+// sub2api's `gateway_service.go:71` ports the same constant
+// (`maxCacheControlBlocks = 4`) and enforces it in `enforceCacheControlLimit`
+// at line 4581.
+export const ANTHROPIC_CACHE_BREAKPOINT_CAP = 4;
+
+type BreakpointSlot =
+  | { readonly kind: 'tool'; readonly index: number }
+  | { readonly kind: 'system'; readonly index: number }
+  | { readonly kind: 'message'; readonly messageIndex: number; readonly blockIndex: number };
+
+const stripCacheControl = <T extends object>(item: T): T => {
+  if (!('cache_control' in item)) return item;
+  const { cache_control: _dropped, ...rest } = item as T & { cache_control?: unknown };
+  return rest as T;
+};
+
+// Enforces Anthropic's 4-breakpoint cap while keeping our injected Claude Code
+// `system` breakpoints (`protectedSystemIndices`) intact. When caller-supplied
+// breakpoints exceed the remaining budget (`cap - protectedCount`), strips the
+// earliest caller breakpoints in Anthropic's prefix order (`tools` -> other
+// `system` -> `messages`) so the caller's LAST breakpoints are preserved.
+export const trimCallerCacheBreakpoints = (
+  payload: AnthropicMessagesPayload,
+  protectedSystemIndices: ReadonlySet<number>,
+): AnthropicMessagesPayload => {
+  let protectedCount = 0;
+  const callerSlots: BreakpointSlot[] = [];
+
+  if (payload.tools) {
+    for (let i = 0; i < payload.tools.length; i++) {
+      const tool = payload.tools[i]!;
+      if ('cache_control' in tool && tool.cache_control) {
+        callerSlots.push({ kind: 'tool', index: i });
+      }
+    }
+  }
+
+  if (Array.isArray(payload.system)) {
+    for (let i = 0; i < payload.system.length; i++) {
+      const block = payload.system[i]!;
+      if (!block.cache_control) continue;
+      if (protectedSystemIndices.has(i)) {
+        protectedCount++;
+      } else {
+        callerSlots.push({ kind: 'system', index: i });
+      }
+    }
+  }
+
+  for (let m = 0; m < payload.messages.length; m++) {
+    const message = payload.messages[m]!;
+    if (typeof message.content === 'string') continue;
+    for (let b = 0; b < message.content.length; b++) {
+      const block = message.content[b]!;
+      if ('cache_control' in block && block.cache_control) {
+        callerSlots.push({ kind: 'message', messageIndex: m, blockIndex: b });
+      }
+    }
+  }
+
+  const callerBudget = Math.max(0, ANTHROPIC_CACHE_BREAKPOINT_CAP - protectedCount);
+  const dropCount = callerSlots.length - callerBudget;
+  if (dropCount <= 0) return payload;
+
+  const toDrop = callerSlots.slice(0, dropCount);
+  const dropTools = new Set<number>();
+  const dropSystem = new Set<number>();
+  const dropMessageBlocks = new Map<number, Set<number>>();
+
+  for (const slot of toDrop) {
+    if (slot.kind === 'tool') {
+      dropTools.add(slot.index);
+    } else if (slot.kind === 'system') {
+      dropSystem.add(slot.index);
+    } else {
+      let blocks = dropMessageBlocks.get(slot.messageIndex);
+      if (!blocks) {
+        blocks = new Set<number>();
+        dropMessageBlocks.set(slot.messageIndex, blocks);
+      }
+      blocks.add(slot.blockIndex);
+    }
+  }
+
+  const tools = dropTools.size > 0 && payload.tools
+    ? payload.tools.map((tool, i) => (dropTools.has(i) ? stripCacheControl(tool) : tool))
+    : payload.tools;
+
+  const system = dropSystem.size > 0 && Array.isArray(payload.system)
+    ? payload.system.map((block, i) => (dropSystem.has(i) ? stripCacheControl(block) : block))
+    : payload.system;
+
+  const messages = dropMessageBlocks.size > 0
+    ? payload.messages.map((message, m) => {
+        const blocksToDrop = dropMessageBlocks.get(m);
+        if (!blocksToDrop || typeof message.content === 'string') return message;
+        return {
+          ...message,
+          content: message.content.map((block, b) => (blocksToDrop.has(b) ? stripCacheControl(block) : block)),
+        };
+      })
+    : payload.messages;
+
+  return {
+    ...payload,
+    ...(tools !== undefined ? { tools } : {}),
+    ...(system !== undefined ? { system } : {}),
+    messages,
+  };
 };
 
 // Billing-attribution block we drop at `system[0]` on the re-mimicry path.

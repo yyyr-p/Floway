@@ -1,6 +1,7 @@
 import { test } from 'vitest';
 
 import { injectDefaultTemplate } from '../../../../src/client-profiles/claude-code/interceptors/inject-default-template.ts';
+import { injectIdentityBlock } from '../../../../src/client-profiles/claude-code/interceptors/inject-identity-block.ts';
 import { DEFAULT_TEMPLATE_BLOCK, IDENTITY_BLOCK, LEAN_TEMPLATE_BLOCK } from '../../../../src/client-profiles/claude-code/interceptors/system-blocks.ts';
 import type { AnthropicMessagesBoundaryCtx } from '../../../../src/client-profiles/claude-code/interceptors/types.ts';
 import type { AnthropicMessagesClientTool, AnthropicMessagesPayload, AnthropicMessagesStreamEventEx, AnthropicMessagesTextBlockParam } from '@floway-dev/protocols/anthropic-messages';
@@ -16,9 +17,42 @@ const invocation = (payload: AnthropicMessagesPayload): AnthropicMessagesBoundar
   upstreamId: 'up_test',
 });
 
-const billingBlock: AnthropicMessagesTextBlockParam = { type: 'text', text: 'x-anthropic-billing-header: cc_version=2.1.280.abc;' };
+const billingBlock: AnthropicMessagesTextBlockParam = { type: 'text', text: 'x-anthropic-billing-header: cc_version=2.1.333.abc;' };
 
-test('preserves ephemeral cache_control when caller already holds 3 breakpoints (total 4 = cap)', async () => {
+test('keeps all caller breakpoints when caller holds <= 2 breakpoints (total 4 = cap)', async () => {
+  const cachedTool: AnthropicMessagesClientTool = {
+    name: 'lookup',
+    input_schema: { type: 'object' },
+    cache_control: { type: 'ephemeral' },
+  };
+  const cachedUserBlock: AnthropicMessagesTextBlockParam = {
+    citations: null,
+    type: 'text',
+    text: 'cached prior turn',
+    cache_control: { type: 'ephemeral' },
+  };
+  const ctx = invocation({
+    model: 'claude-sonnet-4-5-20250929',
+    max_tokens: 16,
+    messages: [{ role: 'user', content: [cachedUserBlock, { type: 'text', text: 'hi' }] }],
+    system: [billingBlock],
+    tools: [cachedTool],
+  });
+
+  await injectIdentityBlock(ctx, {}, () => injectDefaultTemplate(ctx, {}, okEvents));
+
+  if (!Array.isArray(ctx.payload.system)) throw new Error('expected system to be an array');
+  assertEquals(ctx.payload.system.length, 3);
+  assertEquals(ctx.payload.system[0]!.cache_control, undefined);
+  assertEquals(ctx.payload.system[1]!.cache_control, { type: 'ephemeral' });
+  assertEquals(ctx.payload.system[2], DEFAULT_TEMPLATE_BLOCK);
+  assertEquals(ctx.payload.system[2]!.cache_control, { type: 'ephemeral' });
+  assertEquals((ctx.payload.tools![0] as AnthropicMessagesClientTool).cache_control, { type: 'ephemeral' });
+  const msgContent = ctx.payload.messages[0]!.content as AnthropicMessagesTextBlockParam[];
+  assertEquals(msgContent[0]!.cache_control, { type: 'ephemeral' });
+});
+
+test('keeps caller last 2 breakpoints when caller holds 3 breakpoints (drops earliest in tools)', async () => {
   const cachedTool: AnthropicMessagesClientTool = {
     name: 'lookup',
     input_schema: { type: 'object' },
@@ -48,11 +82,16 @@ test('preserves ephemeral cache_control when caller already holds 3 breakpoints 
 
   if (!Array.isArray(ctx.payload.system)) throw new Error('expected system to be an array');
   assertEquals(ctx.payload.system.length, 4);
+  assertEquals(ctx.payload.system[1]!.cache_control, { type: 'ephemeral' });
+  assertEquals(ctx.payload.system[2]!.cache_control, { type: 'ephemeral' });
   assertEquals(ctx.payload.system[3], DEFAULT_TEMPLATE_BLOCK);
-  assertEquals(ctx.payload.system[3]!.cache_control, { type: 'ephemeral', ttl: '5m' });
+  assertEquals(ctx.payload.system[3]!.cache_control, { type: 'ephemeral' });
+  assertEquals((ctx.payload.tools![0] as AnthropicMessagesClientTool).cache_control, undefined);
+  const msgContent = ctx.payload.messages[0]!.content as AnthropicMessagesTextBlockParam[];
+  assertEquals(msgContent[0]!.cache_control, { type: 'ephemeral' });
 });
 
-test('demotes our cache_control when caller already holds 4 breakpoints (would be 5)', async () => {
+test('keeps caller last 2 breakpoints when caller holds 4 breakpoints (drops earliest 2)', async () => {
   const cachedTool: AnthropicMessagesClientTool = {
     name: 'lookup',
     input_schema: { type: 'object' },
@@ -88,44 +127,40 @@ test('demotes our cache_control when caller already holds 4 breakpoints (would b
 
   if (!Array.isArray(ctx.payload.system)) throw new Error('expected system to be an array');
   assertEquals(ctx.payload.system.length, 4);
-  const injected = ctx.payload.system[3]!;
-  assertEquals(injected.text, DEFAULT_TEMPLATE_BLOCK.text);
-  assertEquals(injected.cache_control, undefined);
+  assertEquals(ctx.payload.system[1]!.cache_control, { type: 'ephemeral' });
+  assertEquals(ctx.payload.system[2]!.cache_control, undefined);
+  assertEquals(ctx.payload.system[3], DEFAULT_TEMPLATE_BLOCK);
+  assertEquals(ctx.payload.system[3]!.cache_control, { type: 'ephemeral' });
+  assertEquals((ctx.payload.tools![0] as AnthropicMessagesClientTool).cache_control, undefined);
+  const msgContent = ctx.payload.messages[0]!.content as AnthropicMessagesTextBlockParam[];
+  assertEquals(msgContent[0]!.cache_control, { type: 'ephemeral' });
+  assertEquals(msgContent[1]!.cache_control, { type: 'ephemeral' });
 });
 
-test('injects Lean template with ephemeral cache_control for Claude 5.x lean models', async () => {
-  const ctx = invocation({
-    model: 'claude-opus-5-5',
-    max_tokens: 16,
-    messages: [{ role: 'user', content: 'hi' }],
-    system: [billingBlock, IDENTITY_BLOCK],
-  });
-
-  await injectDefaultTemplate(ctx, {}, okEvents);
-
-  if (!Array.isArray(ctx.payload.system)) throw new Error('expected system to be an array');
-  assertEquals(ctx.payload.system.length, 3);
-  assertEquals(ctx.payload.system[2], LEAN_TEMPLATE_BLOCK);
-  assertEquals(ctx.payload.system[2]!.cache_control, { type: 'ephemeral', ttl: '5m' });
-});
-
-test('demotes Lean template cache_control when caller already holds 4 breakpoints', async () => {
-  const cachedBlock: AnthropicMessagesTextBlockParam = {
-    type: 'text',
-    text: 'cached',
-    cache_control: { type: 'ephemeral' },
-  };
+test('injects cached identity + Lean template and retains last 2 message breakpoints for Claude 5.x lean models', async () => {
+  const blockA: AnthropicMessagesTextBlockParam = { type: 'text', text: 'turn A', cache_control: { type: 'ephemeral' } };
+  const blockB: AnthropicMessagesTextBlockParam = { type: 'text', text: 'turn B', cache_control: { type: 'ephemeral' } };
+  const blockC: AnthropicMessagesTextBlockParam = { type: 'text', text: 'turn C', cache_control: { type: 'ephemeral' } };
+  const blockD: AnthropicMessagesTextBlockParam = { type: 'text', text: 'turn D', cache_control: { type: 'ephemeral' } };
   const ctx = invocation({
     model: 'claude-fable-5-1',
     max_tokens: 16,
-    messages: [{ role: 'user', content: [cachedBlock, cachedBlock, cachedBlock, cachedBlock] }],
-    system: [billingBlock, IDENTITY_BLOCK],
+    messages: [{ role: 'user', content: [blockA, blockB, blockC, blockD] }],
+    system: [billingBlock],
   });
 
-  await injectDefaultTemplate(ctx, {}, okEvents);
+  await injectIdentityBlock(ctx, {}, () => injectDefaultTemplate(ctx, {}, okEvents));
 
   if (!Array.isArray(ctx.payload.system)) throw new Error('expected system to be an array');
   assertEquals(ctx.payload.system.length, 3);
-  assertEquals(ctx.payload.system[2]!.text, LEAN_TEMPLATE_BLOCK.text);
-  assertEquals(ctx.payload.system[2]!.cache_control, undefined);
+  assertEquals(ctx.payload.system[0]!.cache_control, undefined);
+  assertEquals(ctx.payload.system[1], IDENTITY_BLOCK);
+  assertEquals(ctx.payload.system[1]!.cache_control, { type: 'ephemeral' });
+  assertEquals(ctx.payload.system[2], LEAN_TEMPLATE_BLOCK);
+  assertEquals(ctx.payload.system[2]!.cache_control, { type: 'ephemeral' });
+  const msgContent = ctx.payload.messages[0]!.content as AnthropicMessagesTextBlockParam[];
+  assertEquals(msgContent[0]!.cache_control, undefined);
+  assertEquals(msgContent[1]!.cache_control, undefined);
+  assertEquals(msgContent[2]!.cache_control, { type: 'ephemeral' });
+  assertEquals(msgContent[3]!.cache_control, { type: 'ephemeral' });
 });
