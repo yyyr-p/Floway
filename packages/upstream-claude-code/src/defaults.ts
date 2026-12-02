@@ -36,6 +36,7 @@ export const CLAUDE_CODE_DEFAULT_FLAGS: FlagDefaults = {
   'rewrite-system-to-developer': 'unavailable',
   'strip-billing-attribution': 'unavailable',
   'strip-prompt-cache-key': 'unavailable',
+  'bust-prompt-cache': 'unavailable',
   'usage-exclusive-cached-tokens': 'unavailable',
   'openai-responses-store-false': 'unavailable',
 };

@@ -1,4 +1,5 @@
 import { withRoleCompatibilityApplied } from './apply-role-compatibility.ts';
+import { withPromptCacheBusted } from './bust-prompt-cache.ts';
 import { stripSafetySettings } from './strip-safety-settings.ts';
 import { stripUnsupportedPartFields } from './strip-unsupported-part-fields.ts';
 import { stripUnsupportedTools } from './strip-unsupported-tools.ts';
@@ -20,6 +21,7 @@ const payloadInterceptors = [
 // while a native upstream decides for itself from the same flag.
 export const geminiGenerateContentInterceptors: readonly GeminiGenerateContentInterceptor[] = [
   ...payloadInterceptors,
+  withPromptCacheBusted,
   suppressThoughtParts,
 ];
 

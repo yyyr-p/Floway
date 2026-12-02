@@ -33,6 +33,7 @@ export const COPILOT_DEFAULT_FLAGS: FlagDefaults = {
   'rewrite-system-to-developer': false,
   'strip-billing-attribution': true,
   'strip-prompt-cache-key': false,
+  'bust-prompt-cache': 'unavailable',
   'usage-exclusive-cached-tokens': false,
   // Copilot's `/responses` rejects `store: true` with
   // `400 {"error":{"message":"store is not

@@ -31,6 +31,7 @@ export const CHATGPT_DEFAULT_FLAGS: FlagDefaults = {
   'rewrite-system-to-developer': true,
   'strip-billing-attribution': true,
   'strip-prompt-cache-key': false,
+  'bust-prompt-cache': 'unavailable',
   'usage-exclusive-cached-tokens': 'unavailable',
   // Do not turn on stateless on OpenAI's official servers.
   // Intermediate results of server tools like `web_search` are stored only on
