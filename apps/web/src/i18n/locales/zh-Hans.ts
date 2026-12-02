@@ -457,6 +457,11 @@ const zhHansCN = {
               label: '去除 Prompt Cache Key',
               description: 'OpenAI API 支持通过 `prompt_cache_key` 标识可复用的提示词前缀，但部分上游并不支持，可能导致拒绝请求（如 Azure 提供的 DeepSeek 模型）。\n开启此开关，以在请求上游前移除顶层的 `prompt_cache_key` 字段。',
             },
+            'bust-prompt-cache': {
+              label: '强制破坏前缀缓存',
+              description: '部分上游在请求命中提示词前缀缓存时会出现报错或异常行为。\n开启此开关后，每次请求会在提示词最前插入一段随机十六进制字符串（优先加在顶层 `system`、`instructions` 或 `systemInstruction` 开头，不存在时加在 `messages`、`input` 或 `contents` 的第一条非 `assistant` 消息开头），并移除显式缓存控制字段（Anthropic Messages 的 `cache_control`、OpenAI 的 `prompt_cache_key` 与 `prompt_cache_retention`，以及 Gemini 的 `cachedContent`）。',
+              warning: '**警告：**开启此功能后会强制每次请求跳过前缀缓存，**显著增加输入 Token 费用与首字延迟**。',
+            },
             'usage-exclusive-cached-tokens': {
               label: '缓存 Token 不计入输入 Token',
               description: 'OpenAI API 将缓存命中的 Token 计入输入 Token 总数，但部分上游会将两者分开上报，使输入 Token 仅表示未命中缓存的部分。这是 Anthropic 的约定。\n开启此开关，以将缓存读取与缓存写入的 Token 数加回输入 Token 总数，使用量与费用得以正确记录。\n当上游上报的 `total_tokens` 足以判定采用的是哪一种约定时，Floway 会据此自行处理，无需开启此开关。当上游的 `total_tokens` 无法区分两种约定时，才需要开启。',

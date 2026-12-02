@@ -1,5 +1,6 @@
 import { answerClaudeCodeProbe } from './answer-claude-code-probe.ts';
 import { withRoleCompatibilityApplied } from './apply-role-compatibility.ts';
+import { withPromptCacheBusted } from './bust-prompt-cache.ts';
 import { withReasoningDisabledOnForcedToolChoice } from './disable-reasoning-on-forced-tool-choice.ts';
 import { withBillableUsageMetered } from './meter-billable-usage.ts';
 import { withEmptyToolsToolChoiceNormalized } from './normalize-empty-tools-tool-choice.ts';
@@ -61,6 +62,7 @@ export const anthropicMessagesInterceptors: readonly AnthropicMessagesIntercepto
   answerClaudeCodeProbe,
   withAnthropicMessagesWebSearchShim,
   ...anthropicMessagesPayloadInterceptors,
+  withPromptCacheBusted,
   withBillableUsageMetered,
 ];
 

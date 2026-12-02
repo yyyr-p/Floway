@@ -1,4 +1,5 @@
 import { withRoleCompatibilityApplied } from './apply-role-compatibility.ts';
+import { withPromptCacheBusted } from './bust-prompt-cache.ts';
 import { withBillableUsageMetered } from './meter-billable-usage.ts';
 import { stripSafetySettings } from './strip-safety-settings.ts';
 import { stripUnsupportedPartFields } from './strip-unsupported-part-fields.ts';
@@ -23,6 +24,7 @@ const payloadInterceptors = [
 // targets.
 export const geminiGenerateContentInterceptors: readonly GeminiGenerateContentInterceptor[] = [
   ...payloadInterceptors,
+  withPromptCacheBusted,
   suppressThoughtParts,
   withBillableUsageMetered,
 ];

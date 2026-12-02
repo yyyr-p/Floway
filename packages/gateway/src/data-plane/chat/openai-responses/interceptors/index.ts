@@ -1,6 +1,7 @@
 import { withOpenAIResponsesAgentMessageShim } from './agent-message-shim.ts';
 import { answerWebSocketWarmup } from './answer-websocket-warmup.ts';
 import { withRoleCompatibilityApplied } from './apply-role-compatibility.ts';
+import { withPromptCacheBusted } from './bust-prompt-cache.ts';
 import { withOpenAIResponsesCollaborationShim } from './collaboration-shim.ts';
 import { withOpenAIResponsesCompactShim } from './compact-shim.ts';
 import { withReasoningDisabledOnForcedToolChoice } from './disable-reasoning-on-forced-tool-choice.ts';
@@ -94,6 +95,7 @@ export const openaiResponsesInterceptors: readonly OpenAIResponsesInterceptor[] 
   withEmptyToolsToolChoiceNormalized,
   withRoleCompatibilityApplied,
   withPromptCacheKeyStripped,
+  withPromptCacheBusted,
   withStoreForcedFalse,
   withBillableUsageMetered,
   withUsageNormalized,

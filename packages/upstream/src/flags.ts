@@ -42,6 +42,7 @@ export const OPTIONAL_FLAG_IDS = [
   'rewrite-system-to-developer',
   'strip-billing-attribution',
   'strip-prompt-cache-key',
+  'bust-prompt-cache',
   'usage-exclusive-cached-tokens',
   'openai-responses-store-false',
 ] as const;

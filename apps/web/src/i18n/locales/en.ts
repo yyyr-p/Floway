@@ -466,6 +466,11 @@ const en = {
               label: 'Remove Prompt Cache Key',
               description: 'The OpenAI API supports `prompt_cache_key` for identifying reusable prompt prefixes, but some upstreams do not support this field and may reject the request (for example, DeepSeek models provided through Azure).\nEnable this option to remove the top-level `prompt_cache_key` field before sending the request upstream.',
             },
+            'bust-prompt-cache': {
+              label: 'Force-Bust Prefix Cache',
+              description: 'Some upstreams fail or behave erratically when a request hits their prompt prefix cache.\nEnable this option to prepend a per-request random hex nonce at the very start of the prompt (`system`, `instructions`, or `systemInstruction` when present, otherwise the first non-assistant message in `messages`, `input`, or `contents`) and strip explicit cache controls (`cache_control` on Anthropic Messages, `prompt_cache_key` and `prompt_cache_retention` on OpenAI, and `cachedContent` on Gemini).',
+              warning: '**Warning:** Enabling this option forces every request to miss prefix caching and will **significantly increase input token cost and time to first token**.',
+            },
             'usage-exclusive-cached-tokens': {
               label: 'Cached Tokens Reported Outside Input Tokens',
               description: 'The OpenAI API counts cached tokens as part of the input token total, but some upstreams report them separately, so that the input token count covers only what the cache did not serve. This is the Anthropic convention.\nEnable this option to add the cache read and cache write counts back into the input token total, so that usage and cost are recorded correctly.\nWhen the upstream reports a `total_tokens` that settles the question, Floway follows it and this option is not needed. Enable it for an upstream whose totals leave the two conventions indistinguishable.',

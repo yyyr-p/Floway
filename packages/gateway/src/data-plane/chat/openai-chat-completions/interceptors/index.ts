@@ -1,4 +1,5 @@
 import { withRoleCompatibilityApplied } from './apply-role-compatibility.ts';
+import { withPromptCacheBusted } from './bust-prompt-cache.ts';
 import { withReasoningDisabledOnForcedToolChoice } from './disable-reasoning-on-forced-tool-choice.ts';
 import { withUsageStreamOptionsIncluded } from './include-usage-stream-options.ts';
 import { withBillableUsageMetered } from './meter-billable-usage.ts';
@@ -57,6 +58,7 @@ export const openaiChatCompletionsInterceptors: readonly OpenAIChatCompletionsIn
   withEmptyToolsToolChoiceNormalized,
   withRoleCompatibilityApplied,
   withPromptCacheKeyStripped,
+  withPromptCacheBusted,
   withBillableUsageMetered,
   withUsageNormalized,
   withVendorDeepSeekOpenAIChatCompletionsNormalize,
