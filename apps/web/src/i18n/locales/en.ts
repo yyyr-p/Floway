@@ -456,7 +456,7 @@ const en = {
             },
             'merge-consecutive-same-role-messages': {
               label: 'Merge Consecutive Same-Role Messages',
-              description: 'Some upstreams require strict role alternation and reject adjacent messages with the same role.\nEnable this option to merge consecutive `user`, `assistant` (or `model` in Gemini), or `developer` messages into a single message after role rewrites, while keeping non-mergeable items and metadata intact.',
+              description: 'Some upstreams require strict role alternation and reject adjacent messages with the same role.\nEnable this option to merge consecutive `user`, `developer`, or `system` messages into a single message after role rewrites, while leaving `assistant` messages, non-mergeable items, and distinct metadata intact.',
             },
             'rewrite-developer-to-system': {
               label: 'Rewrite developer Roles to system',

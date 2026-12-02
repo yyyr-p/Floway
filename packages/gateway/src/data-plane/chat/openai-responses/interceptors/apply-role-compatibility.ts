@@ -1,22 +1,20 @@
 import type { OpenAIResponsesInterceptor } from './types.ts';
 import type {
   CanonicalOpenAIResponsesInputItem,
-  OpenAIResponsesAssistantInputContent,
   OpenAIResponsesInputContent,
 } from '@floway-dev/protocols/openai-responses';
 
-const mergeResponsesContent = <TPart>(
-  prev: string | TPart[],
-  next: string | TPart[],
-  toTextPart: (text: string) => TPart,
-): string | TPart[] => {
+const mergeResponsesContent = (
+  prev: string | OpenAIResponsesInputContent[],
+  next: string | OpenAIResponsesInputContent[],
+): string | OpenAIResponsesInputContent[] => {
   if (typeof prev === 'string' && typeof next === 'string') {
     if (prev.length === 0) return next;
     if (next.length === 0) return prev;
     return `${prev}\n\n${next}`;
   }
-  const prevParts = typeof prev === 'string' ? (prev.length > 0 ? [toTextPart(prev)] : []) : prev;
-  const nextParts = typeof next === 'string' ? (next.length > 0 ? [toTextPart(next)] : []) : next;
+  const prevParts = typeof prev === 'string' ? (prev.length > 0 ? [{ type: 'input_text' as const, text: prev }] : []) : prev;
+  const nextParts = typeof next === 'string' ? (next.length > 0 ? [{ type: 'input_text' as const, text: next }] : []) : next;
   return [...prevParts, ...nextParts];
 };
 
@@ -31,29 +29,14 @@ const mergeConsecutiveInputMessages = (
       && item.type === 'message'
       && prev.phase === item.phase
       && prev.role === item.role
+      && prev.role !== 'assistant'
+      && item.role !== 'assistant'
     ) {
-      if (prev.role === 'assistant' && item.role === 'assistant') {
-        merged[merged.length - 1] = {
-          ...prev,
-          content: mergeResponsesContent<OpenAIResponsesAssistantInputContent>(
-            prev.content,
-            item.content,
-            text => ({ type: 'output_text', text }),
-          ),
-        };
-        continue;
-      }
-      if ((prev.role === 'user' && item.role === 'user') || (prev.role === 'developer' && item.role === 'developer')) {
-        merged[merged.length - 1] = {
-          ...prev,
-          content: mergeResponsesContent<OpenAIResponsesInputContent>(
-            prev.content,
-            item.content,
-            text => ({ type: 'input_text', text }),
-          ),
-        };
-        continue;
-      }
+      merged[merged.length - 1] = {
+        ...prev,
+        content: mergeResponsesContent(prev.content, item.content),
+      };
+      continue;
     }
     merged.push(item);
   }

@@ -447,7 +447,7 @@ const zhHansCN = {
             },
             'merge-consecutive-same-role-messages': {
               label: '合并连续同角色消息',
-              description: '部分上游要求消息角色严格交替，会拒绝连续出现的多条同角色消息。\n开启此开关后，Floway 会在角色改写之后将连续多条同角色的 `user`、`assistant`（Gemini 中为 `model`）或 `developer` 消息合并为一条，并保留不可合并项与原有元数据。',
+              description: '部分上游要求消息角色严格交替，会拒绝连续出现的多条同角色消息。\n开启此开关后，Floway 会在角色改写之后将连续多条同角色的 `user`、`developer` 或 `system` 消息合并为一条，并保留 `assistant` 消息、不可合并项与不同元数据边界。',
             },
             'rewrite-developer-to-system': {
               label: '改写 developer 角色为 system',

@@ -124,15 +124,18 @@ test('preserves valid content-bearing system turn boundaries', async () => {
   assertEquals(await applyRoles(afterServerToolResult, flag), afterServerToolResult);
 });
 
-test('merges consecutive user and assistant messages without merging system messages', async () => {
+test('merges consecutive user and content-bearing system messages without merging assistant or directive system messages', async () => {
+  const directive = { role: 'system' as const, content: [], output_config: { effort: 'high' as const } };
   const result = await applyRoles(
     [
       { role: 'user', content: 'part 1' },
       { role: 'user', content: 'part 2' },
       { role: 'assistant', content: 'reply 1' },
-      { role: 'assistant', content: [{ type: 'text', text: 'reply 2' }] },
+      { role: 'assistant', content: 'reply 2' },
       { role: 'system', content: 'sys 1' },
-      { role: 'system', content: 'sys 2' },
+      { role: 'system', content: [{ type: 'text', text: 'sys 2' }] },
+      directive,
+      { role: 'system', content: 'sys 3' },
       { role: 'user', content: [{ type: 'text', text: 'block 1' }] },
       { role: 'user', content: 'tail text' },
     ],
@@ -141,9 +144,11 @@ test('merges consecutive user and assistant messages without merging system mess
 
   assertEquals(result, [
     { role: 'user', content: 'part 1\n\npart 2' },
-    { role: 'assistant', content: [{ type: 'text', text: 'reply 1' }, { type: 'text', text: 'reply 2' }] },
-    { role: 'system', content: 'sys 1' },
-    { role: 'system', content: 'sys 2' },
+    { role: 'assistant', content: 'reply 1' },
+    { role: 'assistant', content: 'reply 2' },
+    { role: 'system', content: [{ type: 'text', text: 'sys 1' }, { type: 'text', text: 'sys 2' }] },
+    directive,
+    { role: 'system', content: 'sys 3' },
     { role: 'user', content: [{ type: 'text', text: 'block 1' }, { type: 'text', text: 'tail text' }] },
   ]);
 });

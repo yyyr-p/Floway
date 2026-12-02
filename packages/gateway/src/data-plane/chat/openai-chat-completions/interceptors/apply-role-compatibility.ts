@@ -1,8 +1,8 @@
 import type { OpenAIChatCompletionsInterceptor } from './types.ts';
 import type {
-  OpenAIChatCompletionsAssistantMessage,
   OpenAIChatCompletionsDeveloperMessage,
   OpenAIChatCompletionsMessage,
+  OpenAIChatCompletionsSystemMessage,
   OpenAIChatCompletionsUserMessage,
 } from '@floway-dev/protocols/openai-chat-completions';
 
@@ -21,16 +21,6 @@ const mergeContent = <TPart>(
   const prevParts = typeof prev === 'string' ? (prev.length > 0 ? [toTextPart(prev)] : []) : prev;
   const nextParts = typeof next === 'string' ? (next.length > 0 ? [toTextPart(next)] : []) : next;
   return [...prevParts, ...nextParts];
-};
-
-const mergeNullableContent = <TPart>(
-  prev: string | TPart[] | null | undefined,
-  next: string | TPart[] | null | undefined,
-  toTextPart: (text: string) => TPart,
-): string | TPart[] | null | undefined => {
-  if (prev == null) return next;
-  if (next == null) return prev;
-  return mergeContent(prev, next, toTextPart);
 };
 
 const mergeConsecutiveMessages = (messages: readonly OpenAIChatCompletionsMessage[]): OpenAIChatCompletionsMessage[] => {
@@ -53,29 +43,10 @@ const mergeConsecutiveMessages = (messages: readonly OpenAIChatCompletionsMessag
       merged[merged.length - 1] = combined;
       continue;
     }
-    if (
-      prev?.role === 'assistant'
-      && message.role === 'assistant'
-      && prev.name === message.name
-      && !(prev.function_call && message.function_call)
-      && !(prev.audio && message.audio)
-    ) {
-      const content = mergeNullableContent(prev.content, message.content, text => ({ type: 'text' as const, text }));
-      const toolCalls = prev.tool_calls || message.tool_calls
-        ? [...(prev.tool_calls ?? []), ...(message.tool_calls ?? [])]
-        : undefined;
-      const refusal = prev.refusal != null && message.refusal != null
-        ? joinText(prev.refusal, message.refusal)
-        : prev.refusal ?? message.refusal;
-      const functionCall = prev.function_call ?? message.function_call;
-      const audio = prev.audio ?? message.audio;
-      const combined: OpenAIChatCompletionsAssistantMessage = {
+    if (prev?.role === 'system' && message.role === 'system' && prev.name === message.name) {
+      const combined: OpenAIChatCompletionsSystemMessage = {
         ...prev,
-        ...(content !== undefined ? { content } : {}),
-        ...(toolCalls !== undefined ? { tool_calls: toolCalls } : {}),
-        ...(refusal !== undefined ? { refusal } : {}),
-        ...(functionCall !== undefined ? { function_call: functionCall } : {}),
-        ...(audio !== undefined ? { audio } : {}),
+        content: mergeContent(prev.content, message.content, text => ({ type: 'text', text })),
       };
       merged[merged.length - 1] = combined;
       continue;

@@ -116,7 +116,7 @@ test('applies overlapping flags in system-to-developer then developer-to-system 
   );
 });
 
-test('merges consecutive user, assistant, and developer messages across string and content parts', async () => {
+test('merges consecutive user, developer, and system messages without merging assistant messages or across non-message items', async () => {
   const fnCall = { type: 'function_call' as const, call_id: 'call_1', name: 'lookup', arguments: '{}' };
   assertEquals(
     await applyRoles(
@@ -127,21 +127,19 @@ test('merges consecutive user, assistant, and developer messages across string a
         { type: 'message', role: 'developer', content: 'dev 2' },
         { type: 'message', role: 'user', content: 'u1' },
         { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'u2' }] },
-        { type: 'message', role: 'assistant', phase: 'commentary', content: 'thinking' },
-        { type: 'message', role: 'assistant', phase: 'commentary', content: 'more' },
-        { type: 'message', role: 'assistant', phase: 'final_answer', content: 'done' },
+        { type: 'message', role: 'assistant', content: 'a1' },
+        { type: 'message', role: 'assistant', content: 'a2' },
         fnCall,
         { type: 'message', role: 'user', content: 'after tool' },
       ],
       new Set(['merge-consecutive-same-role-messages']),
     ),
     [
-      { type: 'message', role: 'system', content: 'sys 1' },
-      { type: 'message', role: 'system', content: 'sys 2' },
+      { type: 'message', role: 'system', content: 'sys 1\n\nsys 2' },
       { type: 'message', role: 'developer', content: 'dev 1\n\ndev 2' },
       { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'u1' }, { type: 'input_text', text: 'u2' }] },
-      { type: 'message', role: 'assistant', phase: 'commentary', content: 'thinking\n\nmore' },
-      { type: 'message', role: 'assistant', phase: 'final_answer', content: 'done' },
+      { type: 'message', role: 'assistant', content: 'a1' },
+      { type: 'message', role: 'assistant', content: 'a2' },
       fnCall,
       { type: 'message', role: 'user', content: 'after tool' },
     ],

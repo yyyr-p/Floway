@@ -89,7 +89,7 @@ test.each(['top-level', 'user-first', 'inline-first'] as const)('native countTok
   });
 });
 
-test('countTokens merges consecutive same-role Gemini contents after role rewrites', async () => {
+test('countTokens merges consecutive user, developer, and system Gemini contents without merging model turns', async () => {
   installRepo();
   const callGeminiGenerateContentCountTokens = vi.fn(async (_model: unknown, _body: unknown) => ({
     http: Response.json({ totalTokens: 1 }),
@@ -117,7 +117,8 @@ test('countTokens merges consecutive same-role Gemini contents after role rewrit
     systemInstruction: { parts: [{ text: '' }] },
     contents: [
       { role: 'user', parts: [{ text: 'base rules' }, { text: 'hello' }, { text: 'world' }] },
-      { role: 'model', parts: [{ text: 'reply 1' }, { text: 'reply 2' }] },
+      { role: 'model', parts: [{ text: 'reply 1' }] },
+      { role: 'model', parts: [{ text: 'reply 2' }] },
     ],
   });
 });

@@ -1,7 +1,7 @@
 import type { AnthropicMessagesPayloadInterceptor } from './types.ts';
 import type {
-  AnthropicMessagesAssistantInputContentBlock,
   AnthropicMessagesAssistantMessage,
+  AnthropicMessagesInputContentBlock,
   AnthropicMessagesMessage,
   AnthropicMessagesSystemMessage,
   AnthropicMessagesUserContentBlock,
@@ -87,10 +87,15 @@ const mergeConsecutiveMessages = (messages: readonly AnthropicMessagesMessage[])
       merged[merged.length - 1] = combined;
       continue;
     }
-    if (prev?.role === 'assistant' && message.role === 'assistant') {
-      const combined: AnthropicMessagesAssistantMessage = {
+    if (
+      prev?.role === 'system'
+      && message.role === 'system'
+      && prev.output_config == null
+      && message.output_config == null
+    ) {
+      const combined: AnthropicMessagesSystemMessage = {
         ...prev,
-        content: mergeStringOrBlocks<AnthropicMessagesAssistantInputContentBlock>(
+        content: mergeStringOrBlocks<AnthropicMessagesInputContentBlock>(
           prev.content,
           message.content,
           text => ({ type: 'text', text }),
