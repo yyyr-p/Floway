@@ -27,7 +27,7 @@ export const OLLAMA_DEFAULT_FLAGS: FlagDefaults = {
   'rewrite-system-to-developer': false,
   'strip-billing-attribution': true,
   'strip-prompt-cache-key': false,
-  'bust-prompt-cache': 'unavailable',
+  'bust-prompt-cache': false,
   'usage-exclusive-cached-tokens': false,
   // As of October 2026, Ollama silently ignores `previous_response_id`.
   // So a subsequent turn would look like a fresh context with no history to models.
