@@ -75,3 +75,48 @@ test('applies the system and developer rewrites independently', async () => {
     [{ role: 'system', content: 'rules' }, { role: 'user', content: 'hello' }],
   );
 });
+
+test('merges consecutive user, assistant, and developer messages while preserving boundaries', async () => {
+  const toolCallA = { id: 'call_1', type: 'function' as const, function: { name: 'a', arguments: '{}' } };
+  const toolCallB = { id: 'call_2', type: 'function' as const, function: { name: 'b', arguments: '{}' } };
+  const result = await applyRoles(
+    [
+      { role: 'system', content: 'sys 1' },
+      { role: 'system', content: 'sys 2' },
+      { role: 'developer', content: 'dev 1' },
+      { role: 'developer', content: [{ type: 'text', text: 'dev 2' }] },
+      { role: 'user', content: 'u1' },
+      { role: 'user', content: 'u2' },
+      { role: 'user', name: 'alice', content: 'u3' },
+      { role: 'assistant', content: 'a1', tool_calls: [toolCallA] },
+      { role: 'assistant', content: null, tool_calls: [toolCallB] },
+    ],
+    new Set(['merge-consecutive-same-role-messages']),
+  );
+
+  assertEquals(result, [
+    { role: 'system', content: 'sys 1' },
+    { role: 'system', content: 'sys 2' },
+    { role: 'developer', content: [{ type: 'text', text: 'dev 1' }, { type: 'text', text: 'dev 2' }] },
+    { role: 'user', content: 'u1\n\nu2' },
+    { role: 'user', name: 'alice', content: 'u3' },
+    { role: 'assistant', content: 'a1', tool_calls: [toolCallA, toolCallB] },
+  ]);
+});
+
+test('merges consecutive developer messages created by rewrite-system-to-developer', async () => {
+  assertEquals(
+    await applyRoles(
+      [
+        { role: 'system', content: 'sys rules' },
+        { role: 'developer', content: 'dev rules' },
+        { role: 'user', content: 'hello' },
+      ],
+      new Set(['rewrite-system-to-developer', 'merge-consecutive-same-role-messages']),
+    ),
+    [
+      { role: 'developer', content: 'sys rules\n\ndev rules' },
+      { role: 'user', content: 'hello' },
+    ],
+  );
+});
