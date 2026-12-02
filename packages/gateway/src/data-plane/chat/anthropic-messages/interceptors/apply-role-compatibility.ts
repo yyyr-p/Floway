@@ -1,5 +1,6 @@
 import type { AnthropicMessagesPayloadInterceptor } from './types.ts';
 import { mergeConsecutive, mergeStringOrParts } from '../../shared/role-compatibility.ts';
+import { serializeBoundedSeedContent } from '../../shared/session-seed.ts';
 import type {
   AnthropicMessagesAssistantMessage,
   AnthropicMessagesInputContentBlock,
@@ -95,7 +96,7 @@ const extractFirstUserText = (messages: readonly AnthropicMessagesMessage[]): st
     .filter(Boolean)
     .join('\n');
   if (text.length > 0) return text;
-  return firstUser.content.length > 0 ? JSON.stringify(firstUser.content) : undefined;
+  return firstUser.content.length > 0 ? serializeBoundedSeedContent(firstUser.content) : undefined;
 };
 
 export const withRoleCompatibilityApplied: AnthropicMessagesPayloadInterceptor = (ctx, _gatewayCtx, run) => {

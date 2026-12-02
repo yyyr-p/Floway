@@ -1,5 +1,6 @@
 import type { OpenAIResponsesInterceptor } from './types.ts';
 import { mergeConsecutive, mergeStringOrParts } from '../../shared/role-compatibility.ts';
+import { serializeBoundedSeedContent } from '../../shared/session-seed.ts';
 import type { CanonicalOpenAIResponsesInputItem } from '@floway-dev/protocols/openai-responses';
 
 const mergeConsecutiveInputMessages = (
@@ -33,7 +34,7 @@ const extractFirstUserText = (input: readonly CanonicalOpenAIResponsesInputItem[
     .filter(Boolean)
     .join('\n');
   if (text.length > 0) return text;
-  return firstUser.content.length > 0 ? JSON.stringify(firstUser.content) : undefined;
+  return firstUser.content.length > 0 ? serializeBoundedSeedContent(firstUser.content) : undefined;
 };
 
 export const withRoleCompatibilityApplied: OpenAIResponsesInterceptor = (ctx, _gatewayCtx, run) => {
