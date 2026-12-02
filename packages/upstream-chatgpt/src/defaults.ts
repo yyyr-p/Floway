@@ -1,11 +1,19 @@
-import type { FlagDefaults, FlagId } from '@floway-dev/upstream';
+import type { FlagDefaults } from '@floway-dev/upstream';
 
+// ChatGPT serves OpenAI Responses and OpenAI images only, through OpenAI's own
+// dialect:
+// - vendor dialects never apply;
+// - without an Anthropic Messages endpoint, the Anthropic web search shim is
+//   unconditional, and the invalid-placement system rewrite (read only by the
+//   Anthropic Messages role compatibility step) never runs;
+// - the Codex request builder always sends `store: false` (see `fetch.ts`);
+// - usage follows the OpenAI convention, so cached tokens are never exclusive.
 export const CHATGPT_DEFAULT_FLAGS: FlagDefaults = {
-  'vendor-deepseek': false,
-  'vendor-qwen': false,
-  'vendor-kimi': false,
-  'vendor-mistral': false,
-  'anthropic-messages-web-search-shim': false,
+  'vendor-deepseek': 'unavailable',
+  'vendor-qwen': 'unavailable',
+  'vendor-kimi': 'unavailable',
+  'vendor-mistral': 'unavailable',
+  'anthropic-messages-web-search-shim': 'unavailable',
   'openai-responses-web-search-shim': false,
   'openai-responses-image-generation-shim': false,
   'openai-responses-compact-shim': true,
@@ -18,7 +26,7 @@ export const CHATGPT_DEFAULT_FLAGS: FlagDefaults = {
   'empty-tools-tool-choice-none': false,
   'openai-responses-null-unresolved-function-call-namespace': true,
   'rewrite-mid-conv-system-to-user': false,
-  'rewrite-disallowed-mid-conv-system-to-user': false,
+  'rewrite-disallowed-mid-conv-system-to-user': 'unavailable',
   'rewrite-all-system-to-user': false,
   'merge-consecutive-same-role-messages': false,
   'rewrite-developer-to-system': false,
@@ -28,28 +36,10 @@ export const CHATGPT_DEFAULT_FLAGS: FlagDefaults = {
   'rewrite-system-to-developer': true,
   'strip-billing-attribution': true,
   'strip-prompt-cache-key': false,
-  'usage-exclusive-cached-tokens': false,
+  'usage-exclusive-cached-tokens': 'unavailable',
   // Do not turn on stateless on OpenAI's official servers.
   // Intermediate results of server tools like `web_search` are stored only on
   // the server side. Therefore, turning on stateless mode would cause models to
   // lose web search results across turns.
-  'openai-responses-store-false': false,
+  'openai-responses-store-false': 'unavailable',
 };
-
-// ChatGPT serves OpenAI Responses and OpenAI images only, through OpenAI's own
-// dialect:
-// - vendor dialects never apply;
-// - without an Anthropic Messages endpoint, the Anthropic web search shim is
-//   unconditional, and the invalid-placement system rewrite (read only by the
-//   Anthropic Messages role compatibility step) never runs;
-// - the Codex request builder always sends `store: false` (see `fetch.ts`);
-// - usage follows the OpenAI convention, so cached tokens are never exclusive.
-export const CHATGPT_UNAVAILABLE_FLAGS: readonly FlagId[] = [
-  'vendor-deepseek',
-  'vendor-qwen',
-  'vendor-mistral',
-  'anthropic-messages-web-search-shim',
-  'rewrite-disallowed-mid-conv-system-to-user',
-  'openai-responses-store-false',
-  'usage-exclusive-cached-tokens',
-];
