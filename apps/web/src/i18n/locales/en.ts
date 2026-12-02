@@ -468,7 +468,7 @@ const en = {
             },
             'bust-prompt-cache': {
               label: 'Force-Bust Prefix Cache',
-              description: 'Some upstreams fail or behave erratically when a request hits their prompt prefix cache.\nEnable this option to prepend a per-request random hex nonce at the very start of the prompt (`system`, `instructions`, or `systemInstruction` when present, otherwise the first non-assistant message in `messages`, `input`, or `contents`) and strip explicit cache controls (`cache_control` on Anthropic Messages, `prompt_cache_key` and `prompt_cache_retention` on OpenAI, and `cachedContent` on Gemini).\n**Warning:** Enabling this option forces every request to miss prefix caching and will **significantly increase input token cost and time to first token**.',
+              description: 'Some upstreams fail or behave erratically when a request hits their prompt prefix cache.\nEnable this option to add a random prefix to each request and strip explicit cache markers so the upstream treats every request as a cache miss.\n**Warning:** Every request will miss prefix caching, which **significantly increases input token cost and time to first token**.',
             },
             'usage-exclusive-cached-tokens': {
               label: 'Cached Tokens Reported Outside Input Tokens',
