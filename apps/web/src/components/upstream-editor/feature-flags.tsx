@@ -5,15 +5,11 @@ import { Dropdown } from '../ui/fluent-form-controls';
 import { InlineMarkdown } from '../ui/markdown';
 import { OPTIONAL_FLAG_IDS, type FlagDefaults, type FlagId, type FlagOverrides } from '@floway-dev/upstream/browser';
 
-const { MessageBar, MessageBarBody, Option, Text } = fluentComponents;
+const { Option, Text } = fluentComponents;
 
 type FlagGroupId = 'vendor' | 'shims' | 'apiCompatibility' | 'sanitization';
 
 const flagGroupOrder: readonly FlagGroupId[] = ['vendor', 'shims', 'apiCompatibility', 'sanitization'];
-
-const flagWarningKeyById = {
-  'bust-prompt-cache': 'upstreams.editor.flags.entries.bust-prompt-cache.warning',
-} as const;
 
 const flagGroupById = {
   'vendor-deepseek': 'vendor',
@@ -82,9 +78,6 @@ export function FeatureFlagsEditor({
       : t(`upstreams.editor.flags.${state}`);
     const label = t(`upstreams.editor.flags.entries.${flagId}.label`);
     const description = t(`upstreams.editor.flags.entries.${flagId}.description`);
-    const warningKey = flagId in flagWarningKeyById
-      ? flagWarningKeyById[flagId as keyof typeof flagWarningKeyById]
-      : undefined;
     return <section className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-0 border-t border-solid border-fui-divider py-3 first:border-t-0" key={flagId}>
       <div className="grid gap-1 min-w-0">
         <Text weight="semibold">
@@ -100,13 +93,6 @@ export function FeatureFlagsEditor({
             </Text>
           ))}
         </div>
-        {warningKey && (
-          <MessageBar intent="warning" layout="multiline" className="mt-1">
-            <MessageBarBody>
-              <InlineMarkdown>{t(warningKey)}</InlineMarkdown>
-            </MessageBarBody>
-          </MessageBar>
-        )}
       </div>
       <Dropdown
         aria-label={label}

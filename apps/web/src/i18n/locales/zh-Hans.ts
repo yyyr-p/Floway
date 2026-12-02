@@ -459,8 +459,7 @@ const zhHansCN = {
             },
             'bust-prompt-cache': {
               label: '强制破坏前缀缓存',
-              description: '部分上游在请求命中提示词前缀缓存时会出现报错或异常行为。\n开启此开关后，每次请求会在提示词最前插入一段随机十六进制字符串（优先加在顶层 `system`、`instructions` 或 `systemInstruction` 开头，不存在时加在 `messages`、`input` 或 `contents` 的第一条非 `assistant` 消息开头），并移除显式缓存控制字段（Anthropic Messages 的 `cache_control`、OpenAI 的 `prompt_cache_key` 与 `prompt_cache_retention`，以及 Gemini 的 `cachedContent`）。',
-              warning: '**警告：**开启此功能后会强制每次请求跳过前缀缓存，**显著增加输入 Token 费用与首字延迟**。',
+              description: '部分上游在请求命中提示词前缀缓存时会出现报错或异常行为。\n开启此开关后，每次请求会在提示词最前插入一段随机十六进制字符串（优先加在顶层 `system`、`instructions` 或 `systemInstruction` 开头，不存在时加在 `messages`、`input` 或 `contents` 的第一条非 `assistant` 消息开头），并移除显式缓存控制字段（Anthropic Messages 的 `cache_control`、OpenAI 的 `prompt_cache_key` 与 `prompt_cache_retention`，以及 Gemini 的 `cachedContent`）。\n**警告：**开启此功能后会强制每次请求跳过前缀缓存，**显著增加输入 Token 费用与首字延迟**。',
             },
             'usage-exclusive-cached-tokens': {
               label: '缓存 Token 不计入输入 Token',
