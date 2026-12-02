@@ -1,6 +1,6 @@
 import type { AnthropicMessagesPayloadInterceptor } from './types.ts';
 import { mergeConsecutive, mergeStringOrParts } from '../../shared/role-compatibility.ts';
-import { serializeBoundedSeedContent } from '../../shared/session-seed.ts';
+import { extractUserContentSessionSeed } from '../../shared/session-seed.ts';
 import type {
   AnthropicMessagesAssistantMessage,
   AnthropicMessagesInputContentBlock,
@@ -87,16 +87,9 @@ const mergeConsecutiveMessages = (messages: readonly AnthropicMessagesMessage[])
     return undefined;
   });
 
-const extractFirstUserText = (messages: readonly AnthropicMessagesMessage[]): string | undefined => {
+const extractFirstUserSeed = (messages: readonly AnthropicMessagesMessage[]): string | undefined => {
   const firstUser = messages.find(message => message.role === 'user');
-  if (!firstUser) return undefined;
-  if (typeof firstUser.content === 'string') return firstUser.content.length > 0 ? firstUser.content : undefined;
-  const text = firstUser.content
-    .map(part => (part.type === 'text' ? part.text : ''))
-    .filter(Boolean)
-    .join('\n');
-  if (text.length > 0) return text;
-  return firstUser.content.length > 0 ? serializeBoundedSeedContent(firstUser.content) : undefined;
+  return firstUser ? extractUserContentSessionSeed(firstUser.content, part => (part.type === 'text' ? part.text : undefined)) : undefined;
 };
 
 export const withRoleCompatibilityApplied: AnthropicMessagesPayloadInterceptor = (ctx, _gatewayCtx, run) => {
@@ -110,8 +103,8 @@ export const withRoleCompatibilityApplied: AnthropicMessagesPayloadInterceptor =
 
   const { system, messages } = ctx.payload;
   if (rewriteAllSystemToUser && ctx.sessionSeedText === undefined) {
-    const firstUserText = extractFirstUserText(messages);
-    if (firstUserText !== undefined) ctx.sessionSeedText = firstUserText;
+    const firstUserSeed = extractFirstUserSeed(messages);
+    if (firstUserSeed !== undefined) ctx.sessionSeedText = firstUserSeed;
   }
   const disallowedIndexes = !rewriteInlineSystem && rewriteDisallowedSystem ? disallowedContentSystemMessageIndexes(messages) : undefined;
   const rewritten = (rewriteInlineSystem || rewriteDisallowedSystem)
