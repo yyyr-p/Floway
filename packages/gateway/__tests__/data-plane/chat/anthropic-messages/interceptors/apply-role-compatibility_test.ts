@@ -172,3 +172,24 @@ test('merges newly adjacent user messages after rewrite-all-system-to-user', asy
     { role: 'user', content: 'top rules\n\nhello\n\ninline rules' },
   ]);
 });
+
+test('captures pre-rewrite first user message text as sessionSeedText under rewrite-all-system-to-user', async () => {
+  const invocation: AnthropicMessagesInvocation = {
+    payload: {
+      model: 'test-model',
+      max_tokens: 1,
+      system: 'top rules',
+      messages: [
+        { role: 'system', content: 'inline rules' },
+        { role: 'user', content: [{ type: 'text', text: 'first real user turn' }] },
+      ],
+    },
+    candidate: stubModelCandidate({ enabledFlags: new Set([rewriteAllSystemToUserFlag]) }),
+    targetApi: 'anthropicMessages',
+    headers: new Headers(),
+    anthropicBeta: [],
+  };
+
+  await withRoleCompatibilityApplied(invocation, gatewayCtx, okEvents);
+  assertEquals(invocation.sessionSeedText, 'first real user turn');
+});

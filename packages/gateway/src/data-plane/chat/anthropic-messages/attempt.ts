@@ -48,9 +48,11 @@ const buildAnthropicMessagesUpstreamCallOptions = (
   ctx: ChatGatewayCtx,
   headers: Headers,
   anthropicBeta: readonly string[],
+  sessionSeedText?: string,
 ): AnthropicMessagesUpstreamCallOptions => ({
   ...buildUpstreamCallOptions(candidate, ctx, headers),
   anthropicBeta,
+  ...(sessionSeedText !== undefined ? { sessionSeedText } : {}),
 });
 
 export const anthropicMessagesAttempt = {
@@ -131,7 +133,7 @@ const dispatchAnthropicMessages = async (
       candidate.model,
       body,
       ctx.abortSignal,
-      buildAnthropicMessagesUpstreamCallOptions(candidate, ctx, invocation.headers, invocation.anthropicBeta),
+      buildAnthropicMessagesUpstreamCallOptions(candidate, ctx, invocation.headers, invocation.anthropicBeta, invocation.sessionSeedText),
     );
     return await upstreamStreamResultToExecuteResult(upstreamResult, candidate, targetApi, ctx, createAnthropicMessagesBillableUsageReader());
   }
