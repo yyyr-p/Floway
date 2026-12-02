@@ -40,7 +40,8 @@ export const CHATGPT_DEFAULT_FLAGS: FlagDefaults = {
 // dialect:
 // - vendor dialects never apply;
 // - without an Anthropic Messages endpoint, the Anthropic web search shim is
-//   unconditional;
+//   unconditional, and the invalid-placement system rewrite (read only by the
+//   Anthropic Messages role compatibility step) never runs;
 // - the Codex request builder always sends `store: false` (see `fetch.ts`);
 // - usage follows the OpenAI convention, so cached tokens are never exclusive.
 export const CHATGPT_UNAVAILABLE_FLAGS: readonly FlagId[] = [
@@ -48,6 +49,7 @@ export const CHATGPT_UNAVAILABLE_FLAGS: readonly FlagId[] = [
   'vendor-qwen',
   'vendor-mistral',
   'anthropic-messages-web-search-shim',
+  'rewrite-disallowed-mid-conv-system-to-user',
   'openai-responses-store-false',
   'usage-exclusive-cached-tokens',
 ];
