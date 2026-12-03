@@ -394,4 +394,129 @@ describe('createFetcher', () => {
     expect(err).toBe(reason);
     expect(err).not.toBeInstanceOf(UpstreamTransportError);
   });
+
+  it('preserves the underlying transport error on UpstreamTransportError.cause when timing out', async () => {
+    const repo = await seededRepo();
+    const socketErr = new Error('socket reset during timeout');
+    const fetcher = createFetcher({
+      repo,
+      upstreamId: 'u',
+      fallbackList: [{ id: 'direct_fetch' }],
+      runtimeLocation: 'TEST',
+      proxyById: new Map(),
+      runProxied: async () => new Response('proxy'),
+      runDirectFetch: (_url, init) => new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => reject(socketErr), { once: true });
+      }),
+      runDirectConnect: async () => new Response('direct connect'),
+      socketDial: () => stubSocketDial,
+      timeoutMs: 30,
+    });
+
+    const outcome = fetcher('https://api.openai.com', { method: 'GET' }).catch(err => err);
+    await vi.advanceTimersByTimeAsync(30);
+    const err = await outcome;
+    expect(err).toBeInstanceOf(UpstreamTransportError);
+    expect((err as UpstreamTransportError).cause).toBe(socketErr);
+  });
+
+  it('stops fallback without recording backoff when a timeout expires during a subsequent proxy attempt', async () => {
+    const repo = await seededRepo();
+    const calls: string[] = [];
+    const fetcher = createFetcher({
+      repo,
+      upstreamId: 'u',
+      fallbackList: [{ id: 'a' }, { id: 'b' }, { id: 'direct_fetch' }],
+      runtimeLocation: 'TEST',
+      proxyById: new Map([['a', proxyA], ['b', proxyB]]),
+      runProxied: (config: ProxyConfig, _target, _req, options) => {
+        calls.push(config.host);
+        if (config.host === 'a') {
+          return Promise.reject(new ProxyDialError('connection refused', 'tcp-connect'));
+        }
+        return new Promise<Response>((_resolve, reject) => {
+          options.signal?.addEventListener('abort', () => reject(options.signal?.reason), { once: true });
+        });
+      },
+      runDirectFetch: async () => {
+        calls.push('direct_fetch');
+        return new Response('direct');
+      },
+      runDirectConnect: async () => new Response('direct connect'),
+      socketDial: () => stubSocketDial,
+      timeoutMs: 30,
+    });
+
+    const outcome = fetcher('https://api.openai.com', { method: 'GET' }).catch(err => err);
+    await vi.advanceTimersByTimeAsync(30);
+    const err = await outcome;
+    expect(err).toBeInstanceOf(UpstreamTransportError);
+    expect((err as UpstreamTransportError).cause).toBeInstanceOf(DOMException);
+    expect(((err as UpstreamTransportError).cause as DOMException).name).toBe('TimeoutError');
+    expect(calls).toEqual(['a', 'b']);
+    const backoffs = await repo.proxyBackoffs.listForUpstream('u');
+    expect(backoffs.map(row => row.proxyId)).toEqual(['a']);
+  });
+
+  it('excludes backoff lookup and recordDialSuccess from the header timeout budget', async () => {
+    const repo = await seededRepo();
+    await repo.proxyBackoffs.recordDialFailure('a', 'u', 'prior');
+    const origList = repo.proxyBackoffs.listForUpstream.bind(repo.proxyBackoffs);
+    const origSuccess = repo.proxyBackoffs.recordDialSuccess.bind(repo.proxyBackoffs);
+    const slowBackoffs: typeof repo.proxyBackoffs = {
+      ...repo.proxyBackoffs,
+      async listForUpstream(upstreamId) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+        return await origList(upstreamId);
+      },
+      async recordDialSuccess(proxyId, upstreamId) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+        return await origSuccess(proxyId, upstreamId);
+      },
+    };
+    const fetcher = createFetcher({
+      repo: { proxyBackoffs: slowBackoffs },
+      upstreamId: 'u',
+      fallbackList: [{ id: 'a' }],
+      runtimeLocation: 'TEST',
+      proxyById: new Map([['a', proxyA]]),
+      runProxied: async () => new Response('ok'),
+      runDirectFetch: async () => new Response('direct'),
+      runDirectConnect: async () => new Response('direct connect'),
+      socketDial: () => stubSocketDial,
+      timeoutMs: 30,
+    });
+
+    const promise = fetcher('https://api.openai.com', { method: 'GET' });
+    await vi.advanceTimersByTimeAsync(250);
+    const response = await promise;
+    expect(await response.text()).toBe('ok');
+  });
+
+  it('preserves non-Error caller abort reasons verbatim and attaches no listeners on unread bodies', async () => {
+    const repo = await seededRepo();
+    const caller = new AbortController();
+    const addListenerSpy = vi.spyOn(caller.signal, 'addEventListener');
+    const fetcher = createFetcher({
+      repo,
+      upstreamId: 'u',
+      fallbackList: [{ id: 'direct_fetch' }],
+      runtimeLocation: 'TEST',
+      proxyById: new Map(),
+      runProxied: async () => new Response('proxy'),
+      runDirectFetch: async () => new Response('unread-body'),
+      runDirectConnect: async () => new Response('direct connect'),
+      socketDial: () => stubSocketDial,
+      timeoutMs: 5000,
+    });
+
+    const response = await fetcher('https://api.openai.com', { method: 'GET', signal: caller.signal });
+    expect(response.status).toBe(200);
+    expect(addListenerSpy).not.toHaveBeenCalled();
+
+    const preAborted = new AbortController();
+    preAborted.abort('custom-string-reason');
+    const err = await fetcher('https://api.openai.com', { method: 'GET', signal: preAborted.signal }).catch(e => e);
+    expect(err).toBe('custom-string-reason');
+  });
 });

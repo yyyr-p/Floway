@@ -97,7 +97,9 @@ export interface UpstreamRecord {
   // Wire validation lives in the control-plane Zod schema.
   hue: number;
   // Optional per-upstream request timeout in whole seconds (`1..3600`).
-  // `null` defers to the selected transport's default timeout behavior.
+  // Bounds waiting for response headers across the proxy fallback chain and
+  // idle gaps between response body chunks. `null` defers to the selected
+  // transport's default timeout behavior.
   timeoutSeconds: number | null;
 }
 
