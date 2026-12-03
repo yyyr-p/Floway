@@ -297,8 +297,8 @@ const en = {
           label: 'Badge color',
         },
         timeout: {
-          description: 'Seconds to wait for response headers or between response chunks before timing out. Leave empty for no limit.',
-          placeholder: 'No limit',
+          description: 'Seconds to wait for response headers or between response chunks before timing out. Leave empty to use the transport’s default behavior.',
+          placeholder: 'Default',
           validation: {
             positive: 'Request timeout must be a positive whole number of seconds.',
             maximum: 'Request timeout must be at most {{max, number}} seconds.',

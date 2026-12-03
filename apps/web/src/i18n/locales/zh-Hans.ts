@@ -289,8 +289,8 @@ const zhHansCN = {
           label: '徽章颜色',
         },
         timeout: {
-          description: '等待上游响应头或响应数据块之间的超时秒数。留空表示不限制。',
-          placeholder: '不限制',
+          description: '等待上游响应头或响应数据块之间的超时秒数。留空表示遵循对应连接方式的默认行为。',
+          placeholder: '默认',
           validation: {
             positive: '请求超时必须为正整数秒。',
             maximum: '请求超时不能超过 {{max, number}} 秒。',
