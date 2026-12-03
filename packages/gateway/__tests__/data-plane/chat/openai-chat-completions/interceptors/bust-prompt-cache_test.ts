@@ -39,7 +39,7 @@ test('prepends random hex to the first non-assistant message and strips OpenAI c
 
   assertEquals('prompt_cache_key' in first, false);
   assertEquals('prompt_cache_retention' in first, false);
-  assertEquals(/^<!-- ignore: [0-9a-f]{16} -->\nbe helpful$/.test(first.messages[0]!.content as string), true);
+  assertEquals(/^<request-nonce ignore="true">[0-9a-f]{16}<\/request-nonce>\nbe helpful$/.test(first.messages[0]!.content as string), true);
   assertEquals(first.messages[0]!.content === second.messages[0]!.content, false);
   assertEquals(first.messages[1]!.content, 'hello');
 });
@@ -61,6 +61,6 @@ test('inserts a text part before non-text content when first eligible message st
   const parts = invocation.payload.messages[0]!.content as Array<{ type: string; text?: string }>;
   assertEquals(parts.length, 2);
   assertEquals(parts[0]!.type, 'text');
-  assertEquals(/^<!-- ignore: [0-9a-f]{16} -->$/.test(parts[0]!.text ?? ''), true);
+  assertEquals(/^<request-nonce ignore="true">[0-9a-f]{16}<\/request-nonce>$/.test(parts[0]!.text ?? ''), true);
   assertEquals(parts[1]!.type, 'image_url');
 });

@@ -6,7 +6,7 @@ export const generatePromptCacheBustHex = (byteLength = DEFAULT_NONCE_BYTES): st
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 };
 
-export const formatPromptCacheBustNonce = (hex: string): string => `<!-- ignore: ${hex} -->`;
+export const formatPromptCacheBustNonce = (hex: string): string => `<request-nonce ignore="true">${hex}</request-nonce>`;
 
 export const prependHexToText = (text: string, hex: string): string => {
   const marker = formatPromptCacheBustNonce(hex);
