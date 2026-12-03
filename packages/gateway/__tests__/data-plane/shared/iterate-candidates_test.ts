@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GatewayCtx } from '../../../src/data-plane/shared/gateway-ctx.ts';
 import { iterateCandidates } from '../../../src/data-plane/shared/iterate-candidates.ts';
+import { UpstreamTransportError } from '../../../src/dial/transport-error.ts';
 import { mockGatewayCtx } from '../../test-utils/gateway-ctx.ts';
 import { ProxyDialError } from '@floway-dev/proxy';
 import { mockPerfTelemetryContext, stubModelCandidate, stubUpstream } from '@floway-dev/test-utils';
@@ -320,5 +321,24 @@ describe('iterateCandidates', () => {
       },
     )).rejects.toBe(reason);
     expect(calls).toEqual(['a']);
+  });
+
+  it('advances to the next candidate when an upstream request times out before headers arrive', async () => {
+    const timeoutCause = new DOMException('upstream request timed out after 1000ms', 'TimeoutError');
+    const timeoutError = new UpstreamTransportError(timeoutCause, timeoutCause.message);
+    const calls: string[] = [];
+    const result = await iterateCandidates(
+      [stubCandidate('a', 'up_a'), stubCandidate('b', 'up_b')],
+      'test',
+      mockGatewayCtx(),
+      'chat',
+      async candidate => {
+        calls.push(candidate.model.id);
+        if (candidate.model.id === 'a') throw timeoutError;
+        return { type: 'events' as const };
+      },
+    );
+    expect(calls).toEqual(['a', 'b']);
+    expect(result).toEqual({ type: 'events' });
   });
 });

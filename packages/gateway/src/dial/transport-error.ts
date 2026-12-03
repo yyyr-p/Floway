@@ -1,12 +1,14 @@
 import { ProxyDialError } from '@floway-dev/proxy';
 import { isAbortError } from '@floway-dev/upstream';
 
-// Only rejections from the network call itself are eligible for upstream failover.
+// Only rejections from the network call itself — including configured
+// per-upstream request timeouts before response headers arrive — are eligible
+// for upstream failover.
 export class UpstreamTransportError extends Error {
   override readonly name = 'UpstreamTransportError';
 
-  constructor(cause: unknown) {
-    super(cause instanceof Error ? cause.message : String(cause), { cause });
+  constructor(cause: unknown, message?: string) {
+    super(message ?? (cause instanceof Error ? cause.message : String(cause)), { cause });
   }
 }
 

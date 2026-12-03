@@ -3,7 +3,7 @@ import { createReplayableRequest, type ReplayableRequest } from './replayable-re
 import { runUpstreamTransport, UpstreamTransportError } from './transport-error.ts';
 import { DIRECT_CONNECT_ID, DIRECT_FETCH_ID, entryMatchesColo, isDirectFallbackId } from '../repo/proxy-fallback-list.ts';
 import type { Repo } from '../repo/types.ts';
-import { signalAbortReason, type HttpContentDecoders, type HttpRequest } from '@floway-dev/http';
+import type { HttpContentDecoders, HttpRequest } from '@floway-dev/http';
 import type { SocketDial } from '@floway-dev/platform';
 import { ProxyDialError, type ProxyConfig, type ProxyRequestTarget, type RunDirectConnectRequestOptions, type RunProxiedRequestOptions } from '@floway-dev/proxy';
 import type { Fetcher, FetchInit, ProxyFallbackEntry } from '@floway-dev/upstream';
@@ -47,9 +47,11 @@ interface CreateFetcherInput {
    */
   socketDial: () => SocketDial;
   contentDecoders?: () => HttpContentDecoders;
-  // Optional per-upstream timeout in milliseconds. Bounds waiting for HTTP
-  // response headers and idle gaps between response body chunks. Null or
-  // omitted falls back to the selected transport's default behavior.
+  // Optional per-upstream timeout in milliseconds. Applies as a shared budget
+  // across the proxy fallback chain while waiting for HTTP response headers
+  // (excluding local request buffering and backoff bookkeeping), and as an
+  // idle limit between response body chunks. Null or omitted falls back to the
+  // selected transport's default behavior.
   timeoutMs?: number | null;
 }
 
@@ -113,10 +115,25 @@ export const createFetcher = (input: CreateFetcherInput): Fetcher => {
 
     const timeoutMs = input.timeoutMs ?? null;
     if (timeoutMs === null) {
-      return runFallbacks(input, list, url, createReplayableRequest(url, init), directFetchBeforeDialTransport, hasDirectFetch, () => null);
+      return runFallbacks(input, list, url, createReplayableRequest(url, init), directFetchBeforeDialTransport, hasDirectFetch, null);
     }
     return runWithUpstreamTimeout(input, list, url, init, timeoutMs, directFetchBeforeDialTransport, hasDirectFetch);
   };
+};
+
+interface HeaderTimeoutControl {
+  start(): void;
+  clear(): void;
+  reason(): DOMException | null;
+}
+
+const toTimeoutTransportError = (timeoutReason: DOMException, cause?: unknown): UpstreamTransportError => {
+  if (cause instanceof UpstreamTransportError) return cause;
+  // Preserve the underlying transport error in `cause` unless it is an
+  // AbortError (which would make `isAbortError` walk `.cause` and misclassify
+  // a configured timeout as caller cancellation).
+  const effectiveCause = cause !== undefined && !isAbortError(cause) ? cause : timeoutReason;
+  return new UpstreamTransportError(effectiveCause, timeoutReason.message);
 };
 
 const runWithUpstreamTimeout = async (
@@ -130,28 +147,34 @@ const runWithUpstreamTimeout = async (
 ): Promise<Response> => {
   const callerSignal = init.signal ?? undefined;
   if (callerSignal?.aborted) {
-    throw signalAbortReason(callerSignal);
+    throw callerSignal.reason;
   }
-  const controller = new AbortController();
-  const onCallerAbort = (): void => {
-    controller.abort(signalAbortReason(callerSignal!));
-  };
-  if (callerSignal) {
-    callerSignal.addEventListener('abort', onCallerAbort, { once: true });
-  }
-  const detachCallerAbort = (): void => {
-    if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);
-  };
+  const timeoutController = new AbortController();
+  const effectiveSignal = callerSignal
+    ? AbortSignal.any([callerSignal, timeoutController.signal])
+    : timeoutController.signal;
 
-  let timedOutError: UpstreamTransportError | null = null;
-  const headerTimer = setTimeout(() => {
-    timedOutError = new UpstreamTransportError(`upstream request timed out after ${timeoutMs}ms`);
-    controller.abort(timedOutError);
-  }, timeoutMs);
+  let headerTimer: ReturnType<typeof setTimeout> | undefined;
+  let timeoutReason: DOMException | null = null;
+  const headerTimeout: HeaderTimeoutControl = {
+    start() {
+      headerTimer = setTimeout(() => {
+        timeoutReason = new DOMException(`upstream request timed out after ${timeoutMs}ms`, 'TimeoutError');
+        timeoutController.abort(timeoutReason);
+      }, timeoutMs);
+    },
+    clear() {
+      if (headerTimer !== undefined) {
+        clearTimeout(headerTimer);
+        headerTimer = undefined;
+      }
+    },
+    reason: () => timeoutReason,
+  };
 
   let response: Response;
   try {
-    const effectiveInit: FetchInit = { ...init, signal: controller.signal };
+    const effectiveInit: FetchInit = { ...init, signal: effectiveSignal };
     response = await runFallbacks(
       input,
       list,
@@ -159,93 +182,76 @@ const runWithUpstreamTimeout = async (
       createReplayableRequest(url, effectiveInit),
       directFetchBeforeDialTransport,
       hasDirectFetch,
-      () => timedOutError,
+      headerTimeout,
     );
   } catch (err) {
-    clearTimeout(headerTimer);
-    detachCallerAbort();
-    if (timedOutError !== null) throw timedOutError;
+    headerTimeout.clear();
+    if (timeoutReason !== null) throw toTimeoutTransportError(timeoutReason, err);
     throw err;
   }
-  clearTimeout(headerTimer);
-  if (timedOutError !== null) {
-    detachCallerAbort();
-    void response.body?.cancel(timedOutError).catch(() => {});
-    throw timedOutError;
+  headerTimeout.clear();
+  if (timeoutReason !== null) {
+    void response.body?.cancel(timeoutReason).catch(() => {});
+    throw toTimeoutTransportError(timeoutReason);
   }
-  return wrapResponseBodyWithIdleTimeout(response, timeoutMs, controller, detachCallerAbort);
+  return wrapResponseBodyWithIdleTimeout(response, timeoutMs, effectiveSignal, timeoutController);
 };
 
 const wrapResponseBodyWithIdleTimeout = (
   response: Response,
   timeoutMs: number,
-  controller: AbortController,
-  detachCallerAbort: () => void,
+  effectiveSignal: AbortSignal,
+  timeoutController: AbortController,
 ): Response => {
   if (response.body === null) {
-    detachCallerAbort();
     return response;
   }
   const reader = response.body.getReader();
-  const onControllerAbort = (): void => {
-    void reader.cancel(signalAbortReason(controller.signal)).catch(() => {});
-  };
-  if (controller.signal.aborted) {
-    onControllerAbort();
-  } else {
-    controller.signal.addEventListener('abort', onControllerAbort, { once: true });
-  }
-  let cleaned = false;
-  const cleanup = (): void => {
-    if (cleaned) return;
-    cleaned = true;
-    controller.signal.removeEventListener('abort', onControllerAbort);
-    detachCallerAbort();
-  };
   const body = new ReadableStream<Uint8Array>({
     async pull(streamController) {
-      if (controller.signal.aborted) {
-        cleanup();
+      if (effectiveSignal.aborted) {
+        void reader.cancel(effectiveSignal.reason).catch(() => {});
         try { reader.releaseLock(); } catch { /* lock already released */ }
-        streamController.error(signalAbortReason(controller.signal));
+        streamController.error(effectiveSignal.reason);
         return;
       }
       let timer: ReturnType<typeof setTimeout> | undefined;
-      let timedOutError: UpstreamTransportError | null = null;
+      let timeoutReason: DOMException | null = null;
+      const onAbort = (): void => {
+        void reader.cancel(effectiveSignal.reason).catch(() => {});
+      };
+      effectiveSignal.addEventListener('abort', onAbort, { once: true });
       const timeoutPromise = new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
-          timedOutError = new UpstreamTransportError(`upstream response body timed out after ${timeoutMs}ms`);
-          controller.abort(timedOutError);
-          reject(timedOutError);
+          timeoutReason = new DOMException(`upstream response body timed out after ${timeoutMs}ms`, 'TimeoutError');
+          timeoutController.abort(timeoutReason);
+          reject(toTimeoutTransportError(timeoutReason));
         }, timeoutMs);
       });
       const readPromise = reader.read();
       readPromise.catch(() => {});
       try {
         const result = await Promise.race([readPromise, timeoutPromise]);
-        if (controller.signal.aborted) {
-          cleanup();
+        if (effectiveSignal.aborted) {
           try { reader.releaseLock(); } catch { /* lock already released */ }
-          streamController.error(timedOutError ?? signalAbortReason(controller.signal));
+          streamController.error(timeoutReason !== null ? toTimeoutTransportError(timeoutReason) : effectiveSignal.reason);
           return;
         }
         if (result.done) {
-          cleanup();
           reader.releaseLock();
           streamController.close();
         } else {
           streamController.enqueue(result.value);
         }
       } catch (err) {
-        cleanup();
         try { reader.releaseLock(); } catch { /* lock already released */ }
-        streamController.error(timedOutError ?? err);
+        streamController.error(timeoutReason !== null ? toTimeoutTransportError(timeoutReason, err) : err);
       } finally {
         clearTimeout(timer);
+        effectiveSignal.removeEventListener('abort', onAbort);
       }
     },
     async cancel(reason) {
-      cleanup();
       try {
         await reader.cancel(reason);
       } finally {
@@ -267,7 +273,7 @@ const runFallbacks = async (
   request: ReplayableRequest,
   directFetchBeforeDialTransport: boolean,
   hasDirectFetch: boolean,
-  getTimeoutError: () => UpstreamTransportError | null,
+  headerTimeout: HeaderTimeoutControl | null,
 ): Promise<Response> => {
   // A direct-fetch attempt before a dial transport can consume native
   // Blob/FormData bodies. Prepare the dial request first so those bodies are
@@ -286,23 +292,32 @@ const runFallbacks = async (
     for (const b of active) if (b.expiresAt > now) skip.add(b.proxyId);
   }
 
-  // Track which entries have already been attempted in this call so the
-  // second pass only retries the ones we actively skipped. Without this,
-  // a single dial failure would record TWO recordDialFailure calls — the
-  // backoff schedule advertised in proxy-backoffs would double-step on
-  // every real failure.
-  const triedThisCall = new Set<string>();
-  for (const id of list) {
-    if (skip.has(id)) continue;
-    triedThisCall.add(id);
-    const result = await tryOne(id, input, request, url, errors, hasDirectFetch, getTimeoutError);
-    if (result) return result;
+  if (request.signal?.aborted) {
+    throw request.signal.reason;
   }
 
-  for (const id of list) {
-    if (triedThisCall.has(id)) continue;
-    const result = await tryOne(id, input, request, url, errors, hasDirectFetch, getTimeoutError);
-    if (result) return result;
+  headerTimeout?.start();
+  try {
+    // Track which entries have already been attempted in this call so the
+    // second pass only retries the ones we actively skipped. Without this,
+    // a single dial failure would record TWO recordDialFailure calls — the
+    // backoff schedule advertised in proxy-backoffs would double-step on
+    // every real failure.
+    const triedThisCall = new Set<string>();
+    for (const id of list) {
+      if (skip.has(id)) continue;
+      triedThisCall.add(id);
+      const result = await tryOne(id, input, request, url, errors, hasDirectFetch, headerTimeout);
+      if (result) return result;
+    }
+
+    for (const id of list) {
+      if (triedThisCall.has(id)) continue;
+      const result = await tryOne(id, input, request, url, errors, hasDirectFetch, headerTimeout);
+      if (result) return result;
+    }
+  } finally {
+    headerTimeout?.clear();
   }
 
   // A single fallback entry that failed once still produces just one
@@ -319,7 +334,7 @@ const tryOne = async (
   url: string,
   errors: unknown[],
   hasDirectFetch: boolean,
-  getTimeoutError: () => UpstreamTransportError | null,
+  headerTimeout: HeaderTimeoutControl | null,
 ): Promise<Response | null> => {
   const { upstreamId } = input;
   let directSocketDial: SocketDial | undefined;
@@ -328,18 +343,22 @@ const tryOne = async (
       // Direct egress is the runtime's fetch — it never raises ProxyDialError,
       // so we don't touch the backoff table for this entry.
       const init = request.fetchInit();
-      return await runUpstreamTransport(() => input.runDirectFetch(url, init));
+      const response = await runUpstreamTransport(() => input.runDirectFetch(url, init));
+      headerTimeout?.clear();
+      return response;
     }
     if (id === DIRECT_CONNECT_ID) {
       const prepared = await request.prepared();
       const socketDial = input.socketDial();
       directSocketDial = socketDial;
       const options = { socketDial, signal: request.signal, contentDecoders: input.contentDecoders?.() };
-      return await runUpstreamTransport(() => input.runDirectConnect(
+      const response = await runUpstreamTransport(() => input.runDirectConnect(
         prepared.target,
         prepared.request,
         options,
       ));
+      headerTimeout?.clear();
+      return response;
     }
     const config = input.proxyById.get(id);
     if (!config) {
@@ -368,6 +387,12 @@ const tryOne = async (
       prepared.request,
       options,
     ));
+    headerTimeout?.clear();
+    const timeoutReason = headerTimeout?.reason() ?? null;
+    if (timeoutReason !== null) {
+      void response.body?.cancel(timeoutReason).catch(() => {});
+      throw toTimeoutTransportError(timeoutReason);
+    }
     // A successful dial after a previous failure must clear the backoff so
     // the next failure restarts at n=1 instead of resuming the geometric
     // schedule from where it left off. Mirror the failure-path policy: a
@@ -383,14 +408,14 @@ const tryOne = async (
     }
     return response;
   } catch (err) {
-    const timeoutErr = getTimeoutError();
-    if (timeoutErr !== null) {
-      throw timeoutErr;
+    const timeoutReason = headerTimeout?.reason() ?? null;
+    if (timeoutReason !== null) {
+      throw toTimeoutTransportError(timeoutReason, err);
     }
     // Caller-driven cancellation must propagate up immediately. Without
     // this, a client disconnect would let the dial chain continue burning
     // the deadline budget against every other entry in the list.
-    if (isAbortError(err)) {
+    if (request.signal?.aborted || isAbortError(err)) {
       throw err;
     }
     if (id === DIRECT_FETCH_ID) {
@@ -410,7 +435,9 @@ const tryOne = async (
         // Fetch owns the outcome here, including an HTTP error or rejection.
         if (!hasDirectFetch && err.stage === 'tcp-connect' && directSocketDial?.shouldConnectErrorFallbackToFetch?.(err.cause)) {
           const init = request.fetchInit();
-          return await runUpstreamTransport(() => input.runDirectFetch(url, init));
+          const response = await runUpstreamTransport(() => input.runDirectFetch(url, init));
+          headerTimeout?.clear();
+          return response;
         }
         errors.push(err);
         return null;
