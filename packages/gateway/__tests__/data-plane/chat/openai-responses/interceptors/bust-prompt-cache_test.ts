@@ -35,7 +35,7 @@ test('prepends random hex to top-level instructions when present and strips Open
 
   assertEquals('prompt_cache_key' in first, false);
   assertEquals('prompt_cache_retention' in first, false);
-  assertEquals(/^[0-9a-f]{16}\ntop instructions$/.test(first.instructions ?? ''), true);
+  assertEquals(/^<request-nonce ignore="true">[0-9a-f]{16}<\/request-nonce>\ntop instructions$/.test(first.instructions ?? ''), true);
   assertEquals(first.instructions === second.instructions, false);
   assertEquals((first.input[0] as { content: string }).content, 'hello');
 });
@@ -59,6 +59,6 @@ test('falls back to first non-assistant input message when instructions is absen
   const parts = (invocation.payload.input[1] as { content: Array<{ type: string; text?: string }> }).content;
   assertEquals(parts.length, 2);
   assertEquals(parts[0]!.type, 'input_text');
-  assertEquals(/^[0-9a-f]{16}$/.test(parts[0]!.text ?? ''), true);
+  assertEquals(/^<request-nonce ignore="true">[0-9a-f]{16}<\/request-nonce>$/.test(parts[0]!.text ?? ''), true);
   assertEquals(parts[1]!.type, 'input_image');
 });

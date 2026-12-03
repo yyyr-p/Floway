@@ -144,7 +144,7 @@ test('generate merges a cache-marked system block hoisted into the user turn whe
 
   const content = observedBodies[0]?.messages[0]?.content as Array<{ type: string; text: string }>;
   assertEquals(content.length, 1);
-  assertEquals(/^[0-9a-f]{16}\nrules\n\nprompt$/.test(content[0]!.text), true);
+  assertEquals(/^<request-nonce ignore="true">[0-9a-f]{16}<\/request-nonce>\nrules\n\nprompt$/.test(content[0]!.text), true);
 });
 
 test('generate lets the target system-to-developer rewrite take precedence over the source system-to-user rewrite', async () => {

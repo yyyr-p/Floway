@@ -47,7 +47,7 @@ test('prepends random hex to top-level system and strips all cache_control marke
   assertEquals('cache_control' in first, false);
   const firstSys = (first.system as Array<{ text: string; cache_control?: unknown }>)[0]!;
   const secondSys = (second.system as Array<{ text: string; cache_control?: unknown }>)[0]!;
-  assertEquals(/^[0-9a-f]{16}\nsys rules$/.test(firstSys.text), true);
+  assertEquals(/^<request-nonce ignore="true">[0-9a-f]{16}<\/request-nonce>\nsys rules$/.test(firstSys.text), true);
   assertEquals(firstSys.text === secondSys.text, false);
   assertEquals(firstSys.cache_control, undefined);
   assertEquals((first.tools?.[0] as { cache_control?: unknown })?.cache_control, undefined);
@@ -74,6 +74,6 @@ test('falls back to first non-assistant message when system is absent and prepen
   const blocks = result.messages[0]!.content as Array<{ type: string; text?: string }>;
   assertEquals(blocks.length, 2);
   assertEquals(blocks[0]!.type, 'text');
-  assertEquals(/^[0-9a-f]{16}$/.test(blocks[0]!.text ?? ''), true);
+  assertEquals(/^<request-nonce ignore="true">[0-9a-f]{16}<\/request-nonce>$/.test(blocks[0]!.text ?? ''), true);
   assertEquals(blocks[1]!.type, 'image');
 });
