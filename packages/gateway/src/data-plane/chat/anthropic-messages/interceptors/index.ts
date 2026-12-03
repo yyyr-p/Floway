@@ -49,8 +49,7 @@ import { withAnthropicMessagesWebSearchRequestPrepared, withAnthropicMessagesWeb
 // shape as generation.
 //
 // Generation busts the prompt cache before role compatibility: busting strips
-// every cache_control, and a block still carrying one cannot absorb a
-// neighbor when consecutive same-role messages merge.
+// every cache_control, so role compatibility sees the final block boundaries.
 const anthropicMessagesPayloadCleanups: readonly AnthropicMessagesPayloadInterceptor[] = [
   stripBillingAttribution,
   withReasoningDisabledOnForcedToolChoice,
