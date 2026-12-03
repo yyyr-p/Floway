@@ -51,22 +51,26 @@ import { withAnthropicMessagesWebSearchRequestPrepared, withAnthropicMessagesWeb
 // with count_tokens in the same order. Token counting therefore observes the
 // same gateway-level billing-attribution, reasoning, tool-choice, and role
 // shape as generation.
-const anthropicMessagesPayloadInterceptors: readonly AnthropicMessagesPayloadInterceptor[] = [
+//
+// Generation busts the prompt cache before role compatibility: busting strips
+// every cache_control, so role compatibility sees the final block boundaries.
+const anthropicMessagesPayloadCleanups: readonly AnthropicMessagesPayloadInterceptor[] = [
   stripBillingAttribution,
   withReasoningDisabledOnForcedToolChoice,
   withEmptyToolsToolChoiceNormalized,
-  withRoleCompatibilityApplied,
 ];
 
 export const anthropicMessagesInterceptors: readonly AnthropicMessagesInterceptor[] = [
   answerClaudeCodeProbe,
   withAnthropicMessagesWebSearchShim,
-  ...anthropicMessagesPayloadInterceptors,
+  ...anthropicMessagesPayloadCleanups,
   withPromptCacheBusted,
+  withRoleCompatibilityApplied,
   withBillableUsageMetered,
 ];
 
 export const anthropicMessagesCountTokensInterceptors: readonly AnthropicMessagesCountTokensInterceptor[] = [
   withAnthropicMessagesWebSearchRequestPrepared,
-  ...anthropicMessagesPayloadInterceptors,
+  ...anthropicMessagesPayloadCleanups,
+  withRoleCompatibilityApplied,
 ];
