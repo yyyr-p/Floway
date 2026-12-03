@@ -22,7 +22,7 @@ import { normalizeDisabledPublicModelIds } from '../repo/disabled-public-models.
 import { CUSTOM_API_KEY_MAX_LENGTH, KEY_SOURCES } from '../shared/api-key-tokens.ts';
 import { RETENTION_MAX_SECONDS, SECONDS_PER_DAY } from '../shared/retention.ts';
 import { isTelemetryBucketGranularity, kindForEndpoints, MODEL_KINDS, parseNonNegativeDecimalString, QUOTA_DISPLAYS, RERANK_PROTOCOLS, SUPPORTED_LANGUAGES, tokenUsageUnattributedUserId, type TelemetryBucketGranularity } from '@floway-dev/protocols/common';
-import { CLIENT_PROFILES, type FlagOverrides, MODEL_PREFIX_MAX_LENGTH, MODEL_PREFIX_REGEX, parseFlagOverridesWire, UPSTREAM_HUE_DEGREES } from '@floway-dev/upstream';
+import { CLIENT_PROFILES, type FlagOverrides, MODEL_PREFIX_MAX_LENGTH, MODEL_PREFIX_REGEX, parseFlagOverridesWire, UPSTREAM_HUE_DEGREES, UPSTREAM_TIMEOUT_MAX_SECONDS } from '@floway-dev/upstream';
 
 // --- shared atoms ---
 
@@ -400,6 +400,7 @@ const modelPrefixSchema = z.object({
 // are the same angle and storing both would let two rows carry one hue under
 // two names.
 const upstreamHueSchema = z.number().int().min(0).max(UPSTREAM_HUE_DEGREES - 1);
+const upstreamTimeoutSecondsSchema = z.number().int().min(1).max(UPSTREAM_TIMEOUT_MAX_SECONDS).nullable();
 
 const upstreamBaseFields = {
   name: z.string().min(1),
@@ -411,6 +412,7 @@ const upstreamBaseFields = {
   proxy_fallback_list: proxyFallbackListSchema.exactOptional(),
   model_prefix: modelPrefixSchema.exactOptional(),
   hue: upstreamHueSchema,
+  timeout_seconds: upstreamTimeoutSecondsSchema.exactOptional(),
 };
 
 // Create accepts a discriminated union on `kind` for per-provider config
@@ -450,6 +452,7 @@ export const updateUpstreamBody = z.object({
   proxy_fallback_list: proxyFallbackListSchema.exactOptional(),
   model_prefix: modelPrefixSchema.exactOptional(),
   hue: upstreamHueSchema.exactOptional(),
+  timeout_seconds: upstreamTimeoutSecondsSchema.exactOptional(),
   // Patches only carry field diffs, not per-kind shape validation — the
   // handler dispatches on the existing row's kind and enforces the shape
   // there (Copilot/ChatGPT/Claude Code reject a config patch outright, since
@@ -481,6 +484,7 @@ export const upstreamRecordEnvelope = z.object({
   config: z.unknown(),
   state: z.unknown(),
   proxy_fallback_list: proxyFallbackListSchema.exactOptional(),
+  timeout_seconds: upstreamTimeoutSecondsSchema.exactOptional(),
 }).passthrough();
 
 const recordOnlyBody = z.object({ record: upstreamRecordEnvelope });

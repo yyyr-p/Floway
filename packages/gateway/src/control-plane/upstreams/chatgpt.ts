@@ -66,7 +66,12 @@ const ensureChatGPTControlPlaneAccessToken = async (opts: {
 };
 
 const chatgptActionAccess = async (opts: {
-  record: { id: string; kind: string; proxy_fallback_list?: UpstreamRecord['proxyFallbackList'] };
+  record: {
+    id: string;
+    kind: string;
+    proxy_fallback_list?: UpstreamRecord['proxyFallbackList'];
+    timeout_seconds?: UpstreamRecord['timeoutSeconds'];
+  };
   request: Request;
 }): Promise<{ accessToken: string; accountId: string | null; fetcher: Fetcher }> => {
   if (opts.record.kind !== 'chatgpt') throw new ChatGPTActionError(400, 'Upstream is not a ChatGPT upstream');
@@ -87,6 +92,7 @@ const chatgptActionAccess = async (opts: {
   try {
     fetcher = await resolveControlPlaneFetcher({
       override: opts.record.proxy_fallback_list,
+      timeoutSeconds: opts.record.timeout_seconds,
       upstreamId: opts.record.id,
       runtimeLocation: getRuntimeLocation(opts.request),
     });
@@ -174,6 +180,7 @@ export const chatgptImportExchange = async (c: CtxWithJson<typeof chatgptImportE
       const cb = body.callback!;
       const fetcher: Fetcher = await resolveControlPlaneFetcher({
         override: record.proxy_fallback_list,
+        timeoutSeconds: record.timeout_seconds,
         upstreamId: record.id || undefined,
         runtimeLocation: getRuntimeLocation(c.req.raw),
       });
@@ -235,6 +242,7 @@ export const chatgptOAuthRefresh = async (c: CtxWithJson<typeof chatgptOAuthRefr
   try {
     fetcher = await resolveControlPlaneFetcher({
       override: record.proxy_fallback_list,
+      timeoutSeconds: record.timeout_seconds,
       upstreamId: record.id,
       runtimeLocation: getRuntimeLocation(c.req.raw),
     });

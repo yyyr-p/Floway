@@ -14,7 +14,7 @@ export const runUpstreamTransport = async (run: () => Promise<Response>): Promis
   try {
     return await run();
   } catch (error) {
-    if (isAbortError(error) || error instanceof ProxyDialError) throw error;
+    if (isAbortError(error) || error instanceof ProxyDialError || error instanceof UpstreamTransportError) throw error;
     throw new UpstreamTransportError(error);
   }
 };

@@ -36,6 +36,7 @@ export const ollamaUsage = async (c: CtxWithJson<typeof ollamaUsageBody>) => {
     config = parseOllamaUpstreamConfig(record.config);
     fetcher = await resolveControlPlaneFetcher({
       override: record.proxy_fallback_list,
+      timeoutSeconds: record.timeout_seconds,
       upstreamId: record.id || undefined,
       runtimeLocation: getRuntimeLocation(c.req.raw),
     });

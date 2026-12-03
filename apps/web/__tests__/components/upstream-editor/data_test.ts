@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { UpstreamRecord } from '../../../src/api/types';
-import { canFetchModelCatalog, createBody, effectiveFlagDefaults, manualModelsSupported, previewRecord, updateBody, valuesFromRecord } from '../../../src/components/upstream-editor/data';
+import { canFetchModelCatalog, createBody, effectiveFlagDefaults, manualModelsSupported, parseUpstreamTimeoutInput, previewRecord, updateBody, valuesFromRecord } from '../../../src/components/upstream-editor/data';
 import { upstreamRecord } from '../../api/upstream-fixture';
 
 type CustomRecord = Extract<UpstreamRecord, { kind: 'custom' }>;
@@ -80,4 +80,26 @@ test('Custom clientProfile serializes on create/update and layers profile flag d
   });
   delete (persistedValues.config as CustomRecord['config']).clientProfile;
   expect((updateBody(record, persistedValues, 'full').config as Record<string, unknown>).clientProfile).toBeNull();
+});
+
+test('Upstream editor parses and serializes timeout_seconds', () => {
+  expect(parseUpstreamTimeoutInput('')).toEqual({ value: null });
+  expect(parseUpstreamTimeoutInput('  ')).toEqual({ value: null });
+  expect(parseUpstreamTimeoutInput('90')).toEqual({ value: 90 });
+  expect(parseUpstreamTimeoutInput('0')).toEqual({ error: 'positive' });
+  expect(parseUpstreamTimeoutInput('-5')).toEqual({ error: 'positive' });
+  expect(parseUpstreamTimeoutInput('1.5')).toEqual({ error: 'positive' });
+  expect(parseUpstreamTimeoutInput('3601')).toEqual({ error: 'maximum' });
+
+  const withTimeout = { ...record, timeout_seconds: 120 };
+  const values = valuesFromRecord(withTimeout);
+  expect(values.timeoutSeconds).toBe('120');
+  expect(createBody(withTimeout, values).timeout_seconds).toBe(120);
+  expect(updateBody(withTimeout, values, 'full').timeout_seconds).toBe(120);
+  expect(previewRecord(withTimeout, values).timeout_seconds).toBe(120);
+
+  const cleared = { ...values, timeoutSeconds: '' };
+  expect(createBody(withTimeout, cleared).timeout_seconds).toBeNull();
+  expect(updateBody(withTimeout, cleared, 'full').timeout_seconds).toBeNull();
+  expect(previewRecord(withTimeout, cleared).timeout_seconds).toBeNull();
 });

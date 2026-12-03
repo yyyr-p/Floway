@@ -20,6 +20,7 @@ const custom: UpstreamRecord = {
   proxyFallbackList: [],
   modelPrefix: null,
   hue: 210,
+  timeoutSeconds: null,
   config: {
     baseUrl: 'https://api.example.com',
     ingressHeadersRules: [{ key: 'x-route', value: '' }],
@@ -79,6 +80,7 @@ const chatgptBase = (overrides: { config?: unknown; state?: unknown }): Upstream
   proxyFallbackList: [],
   modelPrefix: null,
   hue: 210,
+  timeoutSeconds: null,
   config: overrides.config ?? { accounts: [{ email: 'a@example.com', chatgptAccountId: 'account', chatgptUserId: 'user', planType: 'plus' }] },
   state: overrides.state ?? null,
 } as unknown as UpstreamRecord);

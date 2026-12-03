@@ -21,6 +21,11 @@ export const assertUpstreamKind = (kind: string): UpstreamKind => {
 // the color would survive being chosen.
 export const UPSTREAM_HUE_DEGREES = 360;
 
+// Per-upstream request timeout bound in seconds. Null means no upstream-level
+// timeout; positive integers bound waiting for response headers and idle gaps
+// between response body chunks.
+export const UPSTREAM_TIMEOUT_MAX_SECONDS = 3600;
+
 // Parse a wire / persisted upstream hue. Integers in `[0, 360)` pass through;
 // everything else throws, including a float, a wrappable angle, and a missing
 // value. Callers that want row-attributed error messages wrap this in a
@@ -30,6 +35,15 @@ export const normalizeUpstreamHue = (value: unknown): number => {
   if (typeof value !== 'number') throw new Error(`upstreamHue must be a number, got ${typeof value}`);
   if (!Number.isInteger(value) || value < 0 || value >= UPSTREAM_HUE_DEGREES) {
     throw new Error(`upstreamHue must be an integer in [0, ${UPSTREAM_HUE_DEGREES}), got ${value}`);
+  }
+  return value;
+};
+
+export const normalizeUpstreamTimeoutSeconds = (value: unknown): number | null => {
+  if (value === null) return null;
+  if (typeof value !== 'number') throw new Error(`timeoutSeconds must be null or a number, got ${typeof value}`);
+  if (!Number.isInteger(value) || value < 1 || value > UPSTREAM_TIMEOUT_MAX_SECONDS) {
+    throw new Error(`timeoutSeconds must be null or an integer in [1, ${UPSTREAM_TIMEOUT_MAX_SECONDS}], got ${value}`);
   }
   return value;
 };
@@ -82,6 +96,9 @@ export interface UpstreamRecord {
   // upstream carries its own; the dashboard derives the whole badge from it.
   // Wire validation lives in the control-plane Zod schema.
   hue: number;
+  // Optional per-upstream request timeout in whole seconds (`1..3600`).
+  // `null` leaves upstream response waits unbounded by the gateway.
+  timeoutSeconds: number | null;
 }
 
 // Public identity + capability surface shared by `InternalModel` (the merged,

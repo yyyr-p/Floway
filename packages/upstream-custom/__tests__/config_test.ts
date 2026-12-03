@@ -25,6 +25,7 @@ const baseRecord: UpstreamRecord = {
   proxyFallbackList: [],
   modelPrefix: null,
   hue: 210,
+  timeoutSeconds: null,
 };
 
 test('assertCustomUpstreamRecord canonicalizes ingress header rules without collapsing empty values', () => {

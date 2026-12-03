@@ -1,5 +1,6 @@
 // Run an HTTP/1.1 request over an already-established duplex byte stream.
 
+import { signalAbortReason } from './abort.ts';
 import { concat, utf8Bytes } from './bytes.ts';
 import { HttpProtocolError } from './errors.ts';
 import { TCHAR, validateFieldValueBytes, validateRequestTargetBytes } from './grammar.ts';
@@ -58,7 +59,9 @@ export const fetchOnStream = async (
   request: HttpRequest,
   prefix?: Uint8Array,
   contentDecoders?: HttpContentDecoders,
+  signal?: AbortSignal,
 ): Promise<Response> => {
+  if (signal?.aborted) throw signalAbortReason(signal);
   // RFC 9110 §6.4.1: a HEAD response carries no body even when
   // Content-Length is set. Detecting that here is a one-line carve-out,
   // but the chunked/length body parsers below would otherwise hang
@@ -144,7 +147,12 @@ export const fetchOnStream = async (
   const headBytes = utf8Bytes(head);
 
   const writer = stream.writable.getWriter();
+  const onWriteAbort = (): void => {
+    void writer.abort(signalAbortReason(signal!)).catch(() => {});
+  };
+  if (signal) signal.addEventListener('abort', onWriteAbort, { once: true });
   try {
+    if (signal?.aborted) throw signalAbortReason(signal);
     if (prefix && prefix.byteLength > 0) {
       await writer.write(concat(prefix, headBytes));
     } else {
@@ -155,7 +163,11 @@ export const fetchOnStream = async (
     } else if (request.body !== undefined) {
       await writeStreamBody(writer, request.body);
     }
+  } catch (err) {
+    if (signal?.aborted) throw signalAbortReason(signal);
+    throw err;
   } finally {
+    if (signal) signal.removeEventListener('abort', onWriteAbort);
     // Release on every exit so a write rejection doesn't pin the lock —
     // Web Streams errors the stream on rejection but does NOT release the
     // writer, which would then make the caller's writable.abort() fail
@@ -163,5 +175,5 @@ export const fetchOnStream = async (
     writer.releaseLock();
   }
 
-  return toWebResponse(await parseHttpResponse(stream.readable), contentDecoders);
+  return toWebResponse(await parseHttpResponse(stream.readable, signal), contentDecoders);
 };

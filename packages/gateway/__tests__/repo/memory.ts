@@ -1534,6 +1534,7 @@ const cloneUpstreamRecord = (upstream: StoredUpstreamRecord): StoredUpstreamReco
   proxyFallbackList: normalizeProxyFallbackList(upstream.proxyFallbackList),
   modelPrefix: structuredClone(upstream.modelPrefix),
   hue: upstream.hue,
+  timeoutSeconds: upstream.timeoutSeconds,
 });
 
 const openaiResponsesCleanupDueAt = async (

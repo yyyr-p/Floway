@@ -22,6 +22,7 @@ const saveAzureImages = async (repo: InMemoryRepo): Promise<void> => {
     proxyFallbackList: MOCKED_FETCH_EGRESS,
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     config: {
       endpoint: 'https://example.openai.azure.com/openai/v1',
       apiKey: 'azkey',
@@ -51,6 +52,7 @@ const saveCodexImages = async (repo: InMemoryRepo): Promise<void> => {
     proxyFallbackList: MOCKED_FETCH_EGRESS,
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     config: {
       accounts: [{ email: 'team@example.test', chatgptAccountId: 'account', chatgptUserId: 'user', planType: 'team' }],
     },

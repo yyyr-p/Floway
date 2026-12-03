@@ -37,6 +37,7 @@ const baseUpstream = (overrides: Partial<UpstreamRecord> & Pick<UpstreamRecord, 
   proxyFallbackList: [{ id: 'direct_fetch' }],
   modelPrefix: null,
   hue: 210,
+  timeoutSeconds: null,
   ...overrides,
 });
 

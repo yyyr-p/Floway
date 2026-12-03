@@ -33,7 +33,7 @@ import {
   encodeUpstreamModel,
 } from './upstream-codecs.ts';
 import { serializeStoredConfig, serializeStoredState } from './upstream-json.ts';
-import { parseUpstreamHue, parseUpstreamKind } from './upstream-parse.ts';
+import { parseUpstreamHue, parseUpstreamKind, parseUpstreamTimeoutSeconds } from './upstream-parse.ts';
 import type { SqlBindValue, SqlDatabase, SqlPreparedStatement } from '@floway-dev/platform';
 import type { ModelKind } from '@floway-dev/protocols/common';
 import type { AddressableForm, ModelPrefixConfig, UpstreamModel, UpstreamModelConfig, UpstreamModelSource, UpstreamRecord } from '@floway-dev/upstream';
@@ -166,6 +166,7 @@ interface UpstreamRow extends UpstreamMetaRow {
   models_cache_error_message: string | null;
   models_cache_error_at: number | null;
   models_cache_failure_count: number;
+  timeout_seconds: number | null;
 }
 
 const UPSTREAM_META_COLUMNS = 'id, kind, name, enabled, sort_order, hue';
@@ -193,6 +194,7 @@ const UPSTREAM_COLUMNS = [
   'models_cache_error_at',
   'models_cache_failure_count',
   'hue',
+  'timeout_seconds',
 ].join(', ');
 
 const UPSTREAM_COLUMNS_ALIASED = UPSTREAM_COLUMNS
@@ -233,6 +235,7 @@ const toUpstreamRecord = (row: UpstreamRow): StoredUpstreamRecord => {
     proxyFallbackList: normalizeProxyFallbackList(decodeProxyFallbackList(row.proxy_fallback_list_json, row.id)),
     modelPrefix: parseModelPrefixColumns(row.id, row.model_prefix, row.model_prefix_addressable, row.model_prefix_listed),
     hue: parseUpstreamHue(row.id, row.hue),
+    timeoutSeconds: parseUpstreamTimeoutSeconds(row.id, row.timeout_seconds),
     modelsCache: parseModelsCacheState(row),
   };
 };
@@ -615,6 +618,7 @@ export class SqlUpstreamRepo implements UpstreamRepo {
       revision,
       fetchedAt,
       upstream.hue,
+      upstream.timeoutSeconds,
     ];
 
     const insertStmt = this.db
@@ -626,7 +630,7 @@ export class SqlUpstreamRepo implements UpstreamRepo {
            model_prefix, model_prefix_addressable, model_prefix_listed,
            models_cache_revision, models_cache_fetched_at,
            models_cache_error_message, models_cache_error_at, models_cache_failure_count,
-           hue
+           hue, timeout_seconds
          ) VALUES (
            ?, ?, ?, ?, ?, ${sortOrderSql},
            ?, ?, ?,
@@ -634,7 +638,7 @@ export class SqlUpstreamRepo implements UpstreamRepo {
            ?, ?, ?,
            ?, ?,
            NULL, NULL, 0,
-           ?
+           ?, ?
          ) ON CONFLICT (id) DO NOTHING`,
       )
       .bind(...baseBinds);
@@ -690,7 +694,8 @@ export class SqlUpstreamRepo implements UpstreamRepo {
            model_prefix = ?,
            model_prefix_addressable = ?,
            model_prefix_listed = ?,
-           hue = ?${cachePatch.sql}
+           hue = ?,
+           timeout_seconds = ?${cachePatch.sql}
          WHERE id = ?
            AND version = ?`,
       )
@@ -712,6 +717,7 @@ export class SqlUpstreamRepo implements UpstreamRepo {
         prefix.addressable,
         prefix.listed,
         upstream.hue,
+        upstream.timeoutSeconds,
         ...cachePatch.binds,
         upstream.id,
         previous.version,

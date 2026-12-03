@@ -40,7 +40,14 @@ export type {
   UpstreamKind,
   UpstreamRecord,
 } from './model.ts';
-export { ALL_UPSTREAM_KINDS, assertUpstreamKind, normalizeUpstreamHue, UPSTREAM_HUE_DEGREES } from './model.ts';
+export {
+  ALL_UPSTREAM_KINDS,
+  assertUpstreamKind,
+  normalizeUpstreamHue,
+  normalizeUpstreamTimeoutSeconds,
+  UPSTREAM_HUE_DEGREES,
+  UPSTREAM_TIMEOUT_MAX_SECONDS,
+} from './model.ts';
 export type { PerformanceOperation, PerformanceTelemetryContext, TelemetryModelIdentity } from './telemetry.ts';
 export { parsePerformanceOperation, PERFORMANCE_OPERATIONS } from './telemetry.ts';
 

@@ -27,6 +27,7 @@ const buildCustomUpstream = (options: BuildOptions = {}): UpstreamRecord => ({
   proxyFallbackList: [],
   modelPrefix: null,
   hue: 210,
+  timeoutSeconds: null,
   config: {
     baseUrl: 'https://custom.example.com',
     apiKey: 'sk-test',

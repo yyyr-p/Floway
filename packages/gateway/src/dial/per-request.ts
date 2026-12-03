@@ -18,11 +18,12 @@ export class InvalidProxyConfigurationError extends Error {
 // every other upstream in the same request.
 const createFetcherResolver = async (
   runtimeLocation: string | null,
-  upstreams: readonly Pick<UpstreamRecord, 'id' | 'proxyFallbackList'>[],
+  upstreams: readonly Pick<UpstreamRecord, 'id' | 'proxyFallbackList' | 'timeoutSeconds'>[],
   validation: 'lazy' | 'eager',
 ): Promise<(upstreamId: string) => Fetcher> => {
   const repo = getRepo();
   const configuredById = new Map(upstreams.map(u => [u.id, u.proxyFallbackList] as const));
+  const timeoutMsById = new Map(upstreams.map(u => [u.id, u.timeoutSeconds === null ? null : u.timeoutSeconds * 1000] as const));
   const fallbackById = new Map(upstreams.map(u => [
     u.id,
     u.proxyFallbackList.filter(entry => entryMatchesColo(entry, runtimeLocation)),
@@ -68,18 +69,19 @@ const createFetcherResolver = async (
       runDirectConnect: runDirectConnectRequest,
       socketDial: getSocketDial,
       contentDecoders: getHttpContentDecoders,
+      timeoutMs: timeoutMsById.get(upstreamId) ?? null,
     });
   };
 };
 
 export const createPerRequestFetcher = (
   runtimeLocation: string | null,
-  upstreams: readonly Pick<UpstreamRecord, 'id' | 'proxyFallbackList'>[],
+  upstreams: readonly Pick<UpstreamRecord, 'id' | 'proxyFallbackList' | 'timeoutSeconds'>[],
 ): Promise<(upstreamId: string) => Fetcher> => createFetcherResolver(runtimeLocation, upstreams, 'lazy');
 
 export const createValidatedPerRequestFetcher = (
   runtimeLocation: string | null,
-  upstreams: readonly Pick<UpstreamRecord, 'id' | 'proxyFallbackList'>[],
+  upstreams: readonly Pick<UpstreamRecord, 'id' | 'proxyFallbackList' | 'timeoutSeconds'>[],
 ): Promise<(upstreamId: string) => Fetcher> => createFetcherResolver(runtimeLocation, upstreams, 'eager');
 
 // A fallback policy that no saved upstream owns, such as an edit form's
@@ -89,6 +91,7 @@ export const createValidatedPerRequestFetcher = (
 export const createDetachedFetcher = async (
   rawList: readonly ProxyFallbackEntry[],
   runtimeLocation: string | null,
+  timeoutSeconds: number | null = null,
 ): Promise<Fetcher> => {
   const list = normalizeProxyFallbackList(rawList);
   const referenced = new Set(list.filter(entry => !isDirectFallbackId(entry.id)).map(entry => entry.id));
@@ -112,5 +115,6 @@ export const createDetachedFetcher = async (
     runDirectConnect: runDirectConnectRequest,
     socketDial: getSocketDial,
     contentDecoders: getHttpContentDecoders,
+    timeoutMs: timeoutSeconds === null ? null : timeoutSeconds * 1000,
   });
 };

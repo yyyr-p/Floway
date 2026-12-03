@@ -16,6 +16,7 @@ import {
   isOAuthUpstream,
   modelPrefixIsValid,
   modelsEditable,
+  parseUpstreamTimeoutInput,
   updateBody,
   valuesFromRecord,
   type ModelListingFailure,
@@ -89,6 +90,7 @@ export function UpstreamEditorPage({ data }: { data: UpstreamEditorLoaderData })
     enabled: z.boolean(),
     usageRefreshIntervalMinutes: z.number({ error: 'upstreams.editor.usageRefresh.invalid' }).int('upstreams.editor.usageRefresh.invalid').nonnegative('upstreams.editor.usageRefresh.invalid'),
     hue: z.number(),
+    timeoutSeconds: z.string(),
     proxyFallbackList: z.any(),
     modelPrefix: z.any(),
     disabledPublicModelIds: z.array(z.string()),
@@ -97,6 +99,8 @@ export function UpstreamEditorPage({ data }: { data: UpstreamEditorLoaderData })
     state: z.any(),
     manualModels: z.any(),
   }).superRefine((values, ctx) => {
+    const parsedTimeout = parseUpstreamTimeoutInput(values.timeoutSeconds);
+    if (parsedTimeout.error) ctx.addIssue({ code: 'custom', message: `upstreams.editor.timeout.validation.${parsedTimeout.error}`, path: ['timeoutSeconds'] });
     if (values.modelPrefix && !modelPrefixIsValid(values.modelPrefix.prefix)) ctx.addIssue({ code: 'custom', message: 'upstreams.editor.prefixInvalid', path: ['modelPrefix'] });
     if (values.modelPrefix?.addressable.length === 0) ctx.addIssue({ code: 'custom', message: 'upstreams.editor.validation.prefix', path: ['modelPrefix'] });
     if (!modelsAreValid(values.manualModels)) ctx.addIssue({ code: 'custom', message: 'upstreams.editor.validation.models', path: ['manualModels'] });

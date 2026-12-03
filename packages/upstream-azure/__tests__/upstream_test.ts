@@ -44,6 +44,7 @@ const azureRecord = (overrides: Partial<UpstreamRecord> = {}): UpstreamRecord =>
     proxyFallbackList: [],
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     ...rest,
     config: overrideConfig ?? config,
   };
@@ -231,6 +232,7 @@ test('createAzureUpstream callOpenAIImagesEdits posts multipart with model repla
     proxyFallbackList: [],
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     config: {
       endpoint: 'https://example.openai.azure.com/openai/v1',
       apiKey: 'azkey',

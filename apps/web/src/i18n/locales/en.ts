@@ -287,6 +287,7 @@ const en = {
           connection: 'Connection and authentication',
           hue: 'Badge color',
           proxy: 'Proxy routing',
+          timeout: 'Request timeout',
           apiPaths: 'API paths',
           prefix: 'Model name prefix',
           disabledModels: 'Disabled models',
@@ -294,6 +295,14 @@ const en = {
         hue: {
           description: 'Choose how this upstream is distinguished across the console.',
           label: 'Badge color',
+        },
+        timeout: {
+          description: 'Seconds to wait for response headers or between response chunks before timing out. Leave empty for no limit.',
+          placeholder: 'No limit',
+          validation: {
+            positive: 'Request timeout must be a positive whole number of seconds.',
+            maximum: 'Request timeout must be at most {{max, number}} seconds.',
+          },
         },
         fields: {
           name: 'Upstream name',

@@ -34,6 +34,7 @@ const upstreamFixture = (id: string, proxyFallbackList: ProxyFallbackEntry[]): U
   proxyFallbackList,
   modelPrefix: null,
   hue: 210,
+  timeoutSeconds: null,
 });
 
 for (const [backend, makeRepo] of REPO_BACKENDS) {

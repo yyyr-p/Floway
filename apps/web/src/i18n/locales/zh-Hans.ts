@@ -279,6 +279,7 @@ const zhHansCN = {
           connection: '连接与认证',
           hue: '徽章颜色',
           proxy: '代理路由',
+          timeout: '请求超时',
           apiPaths: 'API 路径',
           prefix: '模型名称前缀',
           disabledModels: '禁用的模型',
@@ -286,6 +287,14 @@ const zhHansCN = {
         hue: {
           description: '选择在控制台中区分此上游的颜色。',
           label: '徽章颜色',
+        },
+        timeout: {
+          description: '等待上游响应头或响应数据块之间的超时秒数。留空表示不限制。',
+          placeholder: '不限制',
+          validation: {
+            positive: '请求超时必须为正整数秒。',
+            maximum: '请求超时不能超过 {{max, number}} 秒。',
+          },
         },
         fields: {
           name: '上游名称',

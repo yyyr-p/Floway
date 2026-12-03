@@ -28,6 +28,7 @@ const registerAudioModel = async (
     proxyFallbackList: MOCKED_FETCH_EGRESS,
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     config: {
       baseUrl: 'https://audio.example.com',
       ingressHeadersRules: [],

@@ -34,6 +34,7 @@ const baseRecord: UpstreamRecord = {
   proxyFallbackList: [],
   modelPrefix: null,
   hue: 210,
+  timeoutSeconds: null,
 };
 
 test('admin pathOverrides replace defaults and propagate to derived sub-paths', async () => {

@@ -50,7 +50,7 @@ export const copilotOAuthDeviceLoginStart = async (c: CtxWithJson<typeof copilot
   let fetcher: Fetcher;
   try {
     ({ githubHost } = parseCopilotDraftConfig(record.config));
-    fetcher = await resolveControlPlaneFetcher({ override: record.proxy_fallback_list, runtimeLocation: getRuntimeLocation(c.req.raw) });
+    fetcher = await resolveControlPlaneFetcher({ override: record.proxy_fallback_list, timeoutSeconds: record.timeout_seconds, runtimeLocation: getRuntimeLocation(c.req.raw) });
   } catch (e: unknown) {
     return c.json({ error: errorMessage(e) }, 400);
   }
@@ -84,7 +84,7 @@ export const copilotOAuthDeviceLoginPoll = async (c: CtxWithJson<typeof copilotO
   let githubHost: string;
   try {
     ({ githubHost } = parseCopilotDraftConfig(record.config));
-    fetcher = await resolveControlPlaneFetcher({ override: record.proxy_fallback_list, runtimeLocation: getRuntimeLocation(c.req.raw) });
+    fetcher = await resolveControlPlaneFetcher({ override: record.proxy_fallback_list, timeoutSeconds: record.timeout_seconds, runtimeLocation: getRuntimeLocation(c.req.raw) });
   } catch (err) {
     return c.json({ status: 'error' as const, error: errorMessage(err) }, 400);
   }
@@ -204,7 +204,7 @@ export const copilotQuota = async (c: CtxWithJson<typeof copilotQuotaBody>) => {
       return c.json({ error: 'Copilot upstream has no GitHub token' }, 400);
     }
     githubToken = config.githubToken;
-    fetcher = await resolveControlPlaneFetcher({ override: record.proxy_fallback_list, runtimeLocation: getRuntimeLocation(c.req.raw) });
+    fetcher = await resolveControlPlaneFetcher({ override: record.proxy_fallback_list, timeoutSeconds: record.timeout_seconds, runtimeLocation: getRuntimeLocation(c.req.raw) });
   } catch (e: unknown) {
     return c.json({ error: errorMessage(e) }, 400);
   }

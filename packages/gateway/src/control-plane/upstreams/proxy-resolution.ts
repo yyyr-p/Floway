@@ -11,16 +11,22 @@ import type { Fetcher, ProxyFallbackEntry } from '@floway-dev/upstream';
 // its dials leave that upstream's proxy backoff state alone.
 export const resolveControlPlaneFetcher = async (opts: {
   override?: readonly ProxyFallbackEntry[] | undefined;
+  timeoutSeconds?: number | null | undefined;
   upstreamId?: string | undefined;
   runtimeLocation: string;
 }): Promise<Fetcher> => {
-  if (opts.override !== undefined) return await createDetachedFetcher(opts.override, opts.runtimeLocation);
+  if (opts.override !== undefined) {
+    return await createDetachedFetcher(opts.override, opts.runtimeLocation, opts.timeoutSeconds ?? null);
+  }
   if (opts.upstreamId !== undefined) {
     const upstream = await getRepo().upstreams.getById(opts.upstreamId);
-    return (await createPerRequestFetcher(opts.runtimeLocation, upstream ? [upstream] : []))(opts.upstreamId);
+    const resolved = upstream && opts.timeoutSeconds !== undefined
+      ? { ...upstream, timeoutSeconds: opts.timeoutSeconds }
+      : upstream;
+    return (await createPerRequestFetcher(opts.runtimeLocation, resolved ? [resolved] : []))(opts.upstreamId);
   }
   // Neither an in-progress edit nor a persisted row to read a policy from.
   // That is the same "no policy" state an empty list expresses, so route it
   // through the same builder instead of hard-coding a transport here.
-  return await createDetachedFetcher([], opts.runtimeLocation);
+  return await createDetachedFetcher([], opts.runtimeLocation, opts.timeoutSeconds ?? null);
 };

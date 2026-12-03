@@ -26,6 +26,7 @@ test('listCatalog returns enabled upstreams in sort order and silently drops del
     proxyFallbackList: [],
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     state: null,
   }, {
     manualModels: [{ upstreamModelId: 'gpt-prod', kind: 'chat', endpoints: { openaiChatCompletions: {} } }],

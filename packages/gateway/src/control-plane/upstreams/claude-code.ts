@@ -58,6 +58,7 @@ export const claudeCodeOAuthExchange = async (c: CtxWithJson<typeof claudeCodeOA
   try {
     fetcher = await resolveControlPlaneFetcher({
       override: record.proxy_fallback_list,
+      timeoutSeconds: record.timeout_seconds,
       upstreamId: record.id || undefined,
       runtimeLocation: getRuntimeLocation(c.req.raw),
     });
@@ -110,6 +111,7 @@ export const claudeCodeSetupTokenExchange = async (c: CtxWithJson<typeof claudeC
   try {
     fetcher = await resolveControlPlaneFetcher({
       override: record.proxy_fallback_list,
+      timeoutSeconds: record.timeout_seconds,
       upstreamId: record.id || undefined,
       runtimeLocation: getRuntimeLocation(c.req.raw),
     });
@@ -178,6 +180,7 @@ export const claudeCodeOAuthRefresh = async (c: CtxWithJson<typeof claudeCodeOAu
   try {
     fetcher = await resolveControlPlaneFetcher({
       override: record.proxy_fallback_list,
+      timeoutSeconds: record.timeout_seconds,
       upstreamId: record.id,
       runtimeLocation: getRuntimeLocation(c.req.raw),
     });
@@ -214,6 +217,7 @@ export const claudeCodeProbe = async (c: CtxWithJson<typeof claudeCodeProbeBody>
   try {
     fetcher = await resolveControlPlaneFetcher({
       override: record.proxy_fallback_list,
+      timeoutSeconds: record.timeout_seconds,
       upstreamId: record.id || undefined,
       runtimeLocation: getRuntimeLocation(c.req.raw),
     });

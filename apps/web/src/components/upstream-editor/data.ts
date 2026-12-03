@@ -15,6 +15,7 @@ import {
   type UpstreamModelConfig,
   MODEL_PREFIX_MAX_LENGTH,
   MODEL_PREFIX_REGEX,
+  UPSTREAM_TIMEOUT_MAX_SECONDS,
 } from '@floway-dev/upstream/browser';
 
 type CreateUpstreamBody = InferRequestType<typeof api.api.upstreams.$post>['json'];
@@ -56,7 +57,7 @@ export const isOAuthUpstream = (record: UpstreamRecord): boolean =>
 
 export const hasUnsavedDiscoveryInputs = (
   dirtyFields: Partial<Record<keyof UpstreamEditorValues, unknown>>,
-): boolean => [dirtyFields.config, dirtyFields.state, dirtyFields.proxyFallbackList, dirtyFields.flagOverrides].some(Boolean);
+): boolean => [dirtyFields.config, dirtyFields.state, dirtyFields.proxyFallbackList, dirtyFields.timeoutSeconds, dirtyFields.flagOverrides].some(Boolean);
 
 // `hasAuto` says the upstream also lists the model, which is what makes
 // switching the row back to `auto` possible.
@@ -73,6 +74,7 @@ export interface UpstreamEditorValues {
   enabled: boolean;
   usageRefreshIntervalMinutes: number;
   hue: UpstreamRecord['hue'];
+  timeoutSeconds: string;
   proxyFallbackList: UpstreamRecord['proxy_fallback_list'];
   modelPrefix: UpstreamRecord['model_prefix'];
   disabledPublicModelIds: string[];
@@ -81,6 +83,20 @@ export interface UpstreamEditorValues {
   state: UpstreamRecord['state'];
   manualModels: UpstreamModelConfig[];
 }
+
+export type UpstreamTimeoutInputResult =
+  | { value: number | null; error?: undefined }
+  | { value?: undefined; error: 'positive' | 'maximum' };
+
+export const parseUpstreamTimeoutInput = (raw: string): UpstreamTimeoutInputResult => {
+  const trimmed = raw.trim();
+  if (trimmed === '') return { value: null };
+  if (!/^\d+$/.test(trimmed)) return { error: 'positive' };
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) return { error: 'positive' };
+  if (parsed > UPSTREAM_TIMEOUT_MAX_SECONDS) return { error: 'maximum' };
+  return { value: parsed };
+};
 
 export const upstreamDefaultName: Record<UpstreamKind, string> = {
   custom: 'Custom upstream',
@@ -242,6 +258,7 @@ export const valuesFromRecord = (record: UpstreamRecord): UpstreamEditorValues =
     enabled: record.enabled,
     usageRefreshIntervalMinutes: record.usage_refresh_interval_minutes,
     hue: record.hue,
+    timeoutSeconds: record.timeout_seconds === null ? '' : String(record.timeout_seconds),
     proxyFallbackList: structuredClone(record.proxy_fallback_list).map(entry => withRegisteredKey('colos', entry)),
     modelPrefix: structuredClone(record.model_prefix),
     disabledPublicModelIds: [...record.disabled_public_model_ids],
@@ -288,6 +305,7 @@ export const previewRecord = (record: UpstreamRecord, values: UpstreamEditorValu
     enabled: values.enabled,
     usage_refresh_interval_minutes: values.usageRefreshIntervalMinutes,
     hue: values.hue,
+    timeout_seconds: parseUpstreamTimeoutInput(values.timeoutSeconds).value ?? null,
     config: configFromValues(record, values),
     ...(manualModelsSupported(record) ? { manual_models: structuredClone(values.manualModels) } : {}),
     state: values.state,
@@ -307,6 +325,7 @@ export const createBody = (record: UpstreamRecord, values: UpstreamEditorValues)
     enabled: values.enabled,
     usage_refresh_interval_minutes: values.usageRefreshIntervalMinutes,
     hue: values.hue,
+    timeout_seconds: parseUpstreamTimeoutInput(values.timeoutSeconds).value ?? null,
     flag_overrides: values.flagOverrides,
     disabled_public_model_ids: values.disabledPublicModelIds,
     proxy_fallback_list: values.proxyFallbackList,
@@ -331,6 +350,7 @@ export const updateBody = (record: UpstreamRecord, values: UpstreamEditorValues,
     enabled: values.enabled,
     usage_refresh_interval_minutes: values.usageRefreshIntervalMinutes,
     hue: values.hue,
+    timeout_seconds: parseUpstreamTimeoutInput(values.timeoutSeconds).value ?? null,
     flag_overrides: values.flagOverrides,
     disabled_public_model_ids: values.disabledPublicModelIds,
     proxy_fallback_list: values.proxyFallbackList,

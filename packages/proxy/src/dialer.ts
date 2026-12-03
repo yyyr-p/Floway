@@ -202,7 +202,7 @@ const runRequestOnStream = async (
       const hostValue = target.port === defaultPort ? hostUriPart : `${hostUriPart}:${target.port}`;
       headers = [['Host', hostValue], ...headers];
     }
-    return await fetchOnStream(stream, { ...request, headers }, fetchPrefix, options.contentDecoders);
+    return await fetchOnStream(stream, { ...request, headers }, fetchPrefix, options.contentDecoders, options.signal);
   } catch (err) {
     // Any throw past `dial()` means the active stream will never be returned
     // to the caller. Cancel the topmost layer (the post-TLS readable when
