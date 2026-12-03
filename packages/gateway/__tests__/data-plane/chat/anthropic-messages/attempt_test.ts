@@ -119,6 +119,34 @@ test('generate and countTokens drop the Claude Code beta flag on candidates that
   assertEquals(upstreamAnthropicBeta, [['interleaved-thinking-2025-05-14'], ['interleaved-thinking-2025-05-14']]);
 });
 
+test('generate merges a cache-marked system block hoisted into the user turn when the prompt cache is busted', async () => {
+  installRepo();
+  const observedBodies: AnthropicMessagesPayload[] = [];
+  const callAnthropicMessages = vi.fn(async (_model, body): Promise<UpstreamStreamResult<AnthropicMessagesStreamEventEx>> => {
+    observedBodies.push(body as AnthropicMessagesPayload);
+    return { ok: true, events: makeProtocolFrames(makeAnthropicMessagesEvents()), modelKey: 'k', http: { status: 200, headers: new Headers() } };
+  });
+  const result = await anthropicMessagesAttempt.generate({
+    payload: makePayload({
+      system: [{ type: 'text', text: 'rules', cache_control: { type: 'ephemeral' } }],
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'prompt' }] }],
+    }),
+    ctx: makeGatewayCtx(),
+    candidate: makeCandidate({
+      callAnthropicMessages,
+      enabledFlags: new Set<FlagId>(['rewrite-all-system-to-user', 'merge-consecutive-same-role-messages', 'bust-prompt-cache']),
+    }),
+    headers: new Headers(),
+    anthropicBeta: [],
+  });
+  if (result.type !== 'events') throw new Error('unreachable');
+  await collectEvents(result.events);
+
+  const content = observedBodies[0]?.messages[0]?.content as Array<{ type: string; text: string }>;
+  assertEquals(content.length, 1);
+  assertEquals(/^[0-9a-f]{16}\nrules\n\nprompt$/.test(content[0]!.text), true);
+});
+
 test('generate lets the target system-to-developer rewrite take precedence over the source system-to-user rewrite', async () => {
   installRepo();
   const observedBodies: Omit<OpenAIResponsesPayloadEx, 'model'>[] = [];
