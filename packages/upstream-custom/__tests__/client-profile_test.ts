@@ -33,6 +33,7 @@ const makeRecord = (overrides?: {
   proxyFallbackList: [],
   modelPrefix: null,
   hue: 210,
+  timeoutSeconds: null,
 });
 
 const claudeModel: UpstreamModel = {
