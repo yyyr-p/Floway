@@ -49,7 +49,7 @@ interface CreateFetcherInput {
   contentDecoders?: () => HttpContentDecoders;
   // Optional per-upstream timeout in milliseconds. Bounds waiting for HTTP
   // response headers and idle gaps between response body chunks. Null or
-  // omitted leaves waits unbounded.
+  // omitted falls back to the selected transport's default behavior.
   timeoutMs?: number | null;
 }
 
