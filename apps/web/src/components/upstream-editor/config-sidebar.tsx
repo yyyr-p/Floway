@@ -18,7 +18,7 @@ import { ScrollArea } from '../ui/scroll-area';
 import { StatusBadge } from '../ui/status-badge';
 import { TooltipIconButton } from '../ui/tooltip-icon-button';
 import { HuePicker } from '../upstreams/hue-picker';
-import { type UpstreamModelConfig, MODEL_PREFIX_MAX_LENGTH } from '@floway-dev/upstream/browser';
+import { type UpstreamModelConfig, MODEL_PREFIX_MAX_LENGTH, UPSTREAM_TIMEOUT_MAX_SECONDS } from '@floway-dev/upstream/browser';
 
 const { Button, Checkbox, Field, MessageBar, MessageBarBody, Option, Text } = fluentComponents;
 
@@ -94,6 +94,36 @@ export function UpstreamConfigSidebar({
           </EditorSection>
           <EditorSection title={t('upstreams.editor.sections.proxy')} description={t('upstreams.editor.proxy.description')}>
             <ProxyFallbackEditor proxies={proxies} readOnly={immutable} runtime={runtime} />
+          </EditorSection>
+          <EditorSection title={t('upstreams.editor.sections.timeout')} description={t('upstreams.editor.timeout.description')}>
+            <Controller
+              control={control}
+              name="timeoutSeconds"
+              render={({ field }) => (
+                <Field
+                  validationMessage={errors.timeoutSeconds?.message
+                    ? t(errors.timeoutSeconds.message, { max: UPSTREAM_TIMEOUT_MAX_SECONDS })
+                    : undefined}
+                  validationState={errors.timeoutSeconds ? 'error' : 'none'}
+                >
+                  <Input
+                    aria-label={t('upstreams.editor.sections.timeout')}
+                    inputMode="numeric"
+                    max={UPSTREAM_TIMEOUT_MAX_SECONDS}
+                    min={1}
+                    name={field.name}
+                    onBlur={field.onBlur}
+                    onChange={(_, data) => field.onChange(data.value)}
+                    placeholder={t('upstreams.editor.timeout.placeholder')}
+                    readOnly={immutable}
+                    ref={field.ref}
+                    step={1}
+                    type="number"
+                    value={field.value}
+                  />
+                </Field>
+              )}
+            />
           </EditorSection>
           <EditorSection
             error={errors.config?.message ? t(errors.config.message) : undefined}

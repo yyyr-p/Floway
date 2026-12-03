@@ -20,6 +20,7 @@ const upstream = (overrides: Partial<UpstreamRecord> & Pick<UpstreamRecord, 'id'
   proxyFallbackList: [],
   modelPrefix: null,
   hue: 210,
+  timeoutSeconds: null,
   ...overrides,
 });
 
@@ -462,4 +463,22 @@ test('model pricing migrations materialize legacy semantics as base-unit metric 
     const base = model.pricing.entries.find(entry => entry.selector === undefined)!.rates;
     assertEquals(priceRequest(model.pricing, { inputTokens: 1, serviceTier: 'unknown' }), { selector: {}, rates: base });
   }
+});
+
+test('SQL upstream repo round-trips timeoutSeconds on insert and update', async () => {
+  const repo = new SqlRepo(await createSqliteTestDb()).upstreams;
+  const created = upstream({
+    id: 'up_timeout',
+    kind: 'custom',
+    sortOrder: 1,
+    createdAt: '2026-05-21T10:00:00.000Z',
+    timeoutSeconds: 45,
+  });
+  await saveUpstreamForTest(repo, created);
+  assertEquals((await repo.getById('up_timeout'))?.timeoutSeconds, 45);
+
+  const saved = await repo.getById('up_timeout');
+  assert(saved !== null);
+  await saveUpstreamForTest(repo, { ...saved, timeoutSeconds: null, updatedAt: '2026-05-21T10:01:00.000Z' });
+  assertEquals((await repo.getById('up_timeout'))?.timeoutSeconds, null);
 });

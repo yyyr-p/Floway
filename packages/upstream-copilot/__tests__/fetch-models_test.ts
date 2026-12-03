@@ -23,6 +23,7 @@ const installRepoAndConfig = async () => {
     proxyFallbackList: [],
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     config: { githubHost: 'github.com', githubToken, user: { id: 1, login: 't', name: null, avatar_url: '' } },
   };
   initUpstreamRuntimeRepo(() => ({

@@ -1,6 +1,7 @@
 // HTTP/1.1 response-head parser + body-framing decoders + the
 // wire-faithful → Web Response bridge.
 
+import { signalAbortReason } from './abort.ts';
 import { copy } from './bytes.ts';
 import { decodeChunked } from './chunked.ts';
 import { HttpProtocolError } from './errors.ts';
@@ -101,9 +102,17 @@ const decodeContentEncoding = (
  * subsequent bytes are the next response head, which we re-parse on the
  * spot. The returned struct is always a non-1xx final response.
  */
-export const parseHttpResponse = async (readable: ReadableStream<Uint8Array>): Promise<RawHttpResponse> => {
+export const parseHttpResponse = async (
+  readable: ReadableStream<Uint8Array>,
+  signal?: AbortSignal,
+): Promise<RawHttpResponse> => {
+  if (signal?.aborted) throw signalAbortReason(signal);
   const reader = readable.getReader();
   let buffer: Uint8Array = new Uint8Array(0);
+  const onAbort = (): void => {
+    void reader.cancel(signalAbortReason(signal!)).catch(() => {});
+  };
+  if (signal) signal.addEventListener('abort', onAbort, { once: true });
   // Hand-off contract: on the success path the reader is moved into the body
   // framing stream, which then owns the lock. On every throw before that
   // hand-off the reader must release the lock — otherwise a downstream
@@ -120,10 +129,14 @@ export const parseHttpResponse = async (readable: ReadableStream<Uint8Array>): P
         // head-parsing with them already buffered.
         continue;
       }
+      if (signal?.aborted) throw signalAbortReason(signal);
+      if (signal) signal.removeEventListener('abort', onAbort);
       return finalizeResponse(reader, result);
     }
   } catch (err) {
+    if (signal) signal.removeEventListener('abort', onAbort);
     try { reader.releaseLock(); } catch { /* lock already released */ }
+    if (signal?.aborted) throw signalAbortReason(signal);
     throw err;
   }
 };

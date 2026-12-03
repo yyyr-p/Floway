@@ -166,11 +166,11 @@ describe('runDirectConnectRequest', () => {
     // the dial itself still succeeds and the abort lands in the window the
     // listener install would otherwise miss.
     const direct = makeSocketDial('HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok', () => controller.abort('client gone'));
-    await runDirectConnectRequest(
+    await expect(runDirectConnectRequest(
       { host: 'api.example.com', port: 80, tls: false },
       { method: 'GET', path: '/', headers: [] },
       { socketDial: direct.socketDial, signal: controller.signal },
-    );
+    )).rejects.toMatchObject({ name: 'AbortError' });
 
     expect(direct.closeCalls()).toBe(1);
   });

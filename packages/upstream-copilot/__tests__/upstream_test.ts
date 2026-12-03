@@ -28,6 +28,7 @@ const buildCopilotUpstream = (overrides: Partial<UpstreamRecord> = {}): Upstream
     proxyFallbackList: [],
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     ...rest,
     config: overrideConfig ?? {
       githubHost: 'github.com',

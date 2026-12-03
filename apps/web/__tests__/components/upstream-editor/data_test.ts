@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { UpstreamRecord } from '../../../src/api/types';
-import { canFetchModelCatalog, createBody, manualModelsSupported, previewRecord, updateBody, valuesFromRecord } from '../../../src/components/upstream-editor/data';
+import { canFetchModelCatalog, createBody, manualModelsSupported, parseUpstreamTimeoutInput, previewRecord, updateBody, valuesFromRecord } from '../../../src/components/upstream-editor/data';
 import { upstreamRecord } from '../../api/upstream-fixture';
 
 type CustomRecord = Extract<UpstreamRecord, { kind: 'custom' }>;
@@ -60,4 +60,26 @@ test('Kimi Code only allows catalog fetch once persisted and preserves connectio
   expect(previewRecord(record, values).config).toEqual(expected);
   expect(updateBody(record, values, 'full').config).toEqual(expected);
   expect(canFetchModelCatalog({ ...record, id: 'up_kimi' }, { region: 'china', apiKeySet: true })).toBe(true);
+});
+
+test('Upstream editor parses and serializes timeout_seconds', () => {
+  expect(parseUpstreamTimeoutInput('')).toEqual({ value: null });
+  expect(parseUpstreamTimeoutInput('  ')).toEqual({ value: null });
+  expect(parseUpstreamTimeoutInput('90')).toEqual({ value: 90 });
+  expect(parseUpstreamTimeoutInput('0')).toEqual({ error: 'positive' });
+  expect(parseUpstreamTimeoutInput('-5')).toEqual({ error: 'positive' });
+  expect(parseUpstreamTimeoutInput('1.5')).toEqual({ error: 'positive' });
+  expect(parseUpstreamTimeoutInput('3601')).toEqual({ error: 'maximum' });
+
+  const withTimeout = { ...record, timeout_seconds: 120 };
+  const values = valuesFromRecord(withTimeout);
+  expect(values.timeoutSeconds).toBe('120');
+  expect(createBody(withTimeout, values).timeout_seconds).toBe(120);
+  expect(updateBody(withTimeout, values, 'full').timeout_seconds).toBe(120);
+  expect(previewRecord(withTimeout, values).timeout_seconds).toBe(120);
+
+  const cleared = { ...values, timeoutSeconds: '' };
+  expect(createBody(withTimeout, cleared).timeout_seconds).toBeNull();
+  expect(updateBody(withTimeout, cleared, 'full').timeout_seconds).toBeNull();
+  expect(previewRecord(withTimeout, cleared).timeout_seconds).toBeNull();
 });

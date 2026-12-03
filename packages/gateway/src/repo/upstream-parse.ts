@@ -4,7 +4,7 @@
 // shapes.
 
 import type { UpstreamKind } from '@floway-dev/upstream';
-import { assertUpstreamKind, normalizeUpstreamHue } from '@floway-dev/upstream';
+import { assertUpstreamKind, normalizeUpstreamHue, normalizeUpstreamTimeoutSeconds } from '@floway-dev/upstream';
 
 export const parseUpstreamKind = (id: string, value: string | null): UpstreamKind => {
   try {
@@ -19,5 +19,13 @@ export const parseUpstreamHue = (id: string, value: unknown): number => {
     return normalizeUpstreamHue(value);
   } catch (cause) {
     throw new Error(`Invalid upstream hue for ${id}`, { cause });
+  }
+};
+
+export const parseUpstreamTimeoutSeconds = (id: string, value: unknown): number | null => {
+  try {
+    return normalizeUpstreamTimeoutSeconds(value);
+  } catch (cause) {
+    throw new Error(`Invalid upstream timeout_seconds for ${id}`, { cause });
   }
 };

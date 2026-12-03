@@ -17,7 +17,7 @@ export const kimiCodeUsage = async (c: CtxWithJson<typeof kimiCodeUsageBody>) =>
   let fetcher: Fetcher;
   try {
     config = parseKimiCodeUpstreamConfig(record.config);
-    fetcher = await resolveControlPlaneFetcher({ override: record.proxy_fallback_list, upstreamId: record.id || undefined, runtimeLocation: getRuntimeLocation(c.req.raw) });
+    fetcher = await resolveControlPlaneFetcher({ override: record.proxy_fallback_list, timeoutSeconds: record.timeout_seconds, upstreamId: record.id || undefined, runtimeLocation: getRuntimeLocation(c.req.raw) });
   } catch (error) {
     return c.json({ error: upstreamErrorMessage(error) }, 400);
   }

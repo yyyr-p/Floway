@@ -82,6 +82,7 @@ const CUSTOM_UPSTREAM: StoredUpstreamRecord = {
   version: 1,
   modelsCache: EMPTY_MODELS_CACHE,
   hue: 210,
+  timeoutSeconds: null,
   config: {
     baseUrl: 'https://custom.example.com',
     ingressHeadersRules: [
@@ -111,6 +112,7 @@ const COPILOT_UPSTREAM: StoredUpstreamRecord = {
   version: 1,
   modelsCache: EMPTY_MODELS_CACHE,
   hue: 210,
+  timeoutSeconds: null,
   config: {
     githubHost: 'github.com',
     githubToken: 'ghu-alice',
@@ -154,6 +156,7 @@ const AZURE_UPSTREAM: StoredUpstreamRecord = {
   version: 1,
   modelsCache: EMPTY_MODELS_CACHE,
   hue: 210,
+  timeoutSeconds: null,
   config: {
     endpoint: 'https://example.openai.azure.com',
     apiKey: 'az-key',
@@ -177,6 +180,7 @@ const CHATGPT_UPSTREAM: StoredUpstreamRecord = {
   version: 1,
   modelsCache: EMPTY_MODELS_CACHE,
   hue: 210,
+  timeoutSeconds: null,
   config: {
     accounts: [{
       email: 'alice@example.com',

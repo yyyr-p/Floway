@@ -33,6 +33,7 @@ const copyableRecord = (source: UpstreamRecord, name: string, hue: number): Upst
     proxy_fallback_list: structuredClone(source.proxy_fallback_list),
     model_prefix: source.model_prefix === null ? null : structuredClone(source.model_prefix),
     hue,
+    timeout_seconds: source.timeout_seconds,
     modelsCache: { fetchedAt: null, lastError: null, modelCount: null },
   };
 

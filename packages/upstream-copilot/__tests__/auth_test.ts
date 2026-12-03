@@ -33,6 +33,7 @@ const installRepoAndClearCache = async () => {
     proxyFallbackList: [],
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     config: { githubHost: 'github.com', githubToken: 'ghu_test', user: { id: 1, login: 't', name: null, avatar_url: '' } },
   };
   initUpstreamRuntimeRepo(() => ({
@@ -257,6 +258,7 @@ test('copilotAuthedFetch persists a minted token even when the row changed durin
     proxyFallbackList: [],
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     config: { githubHost: 'github.com', githubToken: 'ghu_test', user: { id: 1, login: 't', name: null, avatar_url: '' } },
   };
   initUpstreamRuntimeRepo(() => ({

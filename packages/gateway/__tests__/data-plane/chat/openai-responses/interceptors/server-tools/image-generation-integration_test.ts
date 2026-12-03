@@ -46,6 +46,7 @@ const defaultCandidates = vi.hoisted(() => () => [{
     disabledPublicModelIds: [],
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     instance: {
       callOpenAIImagesGenerations: async (_model: unknown, body: Record<string, unknown>) => {
         stub.generationsCalls.push(body);
@@ -190,6 +191,7 @@ beforeEach(async () => {
     proxyFallbackList: [],
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     config: {
       baseUrl: 'https://unused.example.com',
       ingressHeadersRules: [],

@@ -117,6 +117,7 @@ test('/v1/images/edits forwards a multipart request through an Azure model and r
     proxyFallbackList: MOCKED_FETCH_EGRESS,
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     config: {
       endpoint: 'https://example.openai.azure.com/openai/v1',
       apiKey: 'azkey',

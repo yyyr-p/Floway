@@ -53,6 +53,7 @@ const makeRecord = (state: ClaudeCodeUpstreamState): UpstreamRecord => ({
   proxyFallbackList: [],
   modelPrefix: null,
   hue: 210,
+  timeoutSeconds: null,
 });
 
 let currentRecord: UpstreamRecord;

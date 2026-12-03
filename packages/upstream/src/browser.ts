@@ -19,7 +19,14 @@ export { validateUpstreamPath, joinBaseAndPath } from './join.ts';
 
 export type * from './model.ts';
 
-export { ALL_UPSTREAM_KINDS, assertUpstreamKind, UPSTREAM_HUE_DEGREES, normalizeUpstreamHue } from './model.ts';
+export {
+  ALL_UPSTREAM_KINDS,
+  assertUpstreamKind,
+  UPSTREAM_HUE_DEGREES,
+  normalizeUpstreamHue,
+  UPSTREAM_TIMEOUT_MAX_SECONDS,
+  normalizeUpstreamTimeoutSeconds,
+} from './model.ts';
 
 export type * from './model-config.ts';
 

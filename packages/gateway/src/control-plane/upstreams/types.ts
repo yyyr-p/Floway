@@ -146,6 +146,7 @@ interface SerializedUpstreamRecordBase {
   proxy_fallback_list: ProxyFallbackEntry[];
   model_prefix: ModelPrefixConfig | null;
   hue: number;
+  timeout_seconds: number | null;
 }
 
 type RedactedCustomConfig = CustomConfigFields & { apiKeySet: boolean };

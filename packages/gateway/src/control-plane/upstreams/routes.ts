@@ -389,6 +389,7 @@ export const createUpstream = async (c: CtxWithJson<typeof createUpstreamBody>) 
     proxyFallbackList,
     modelPrefix,
     hue: body.hue,
+    timeoutSeconds: body.timeout_seconds ?? null,
     config: body.config,
     state: stateFromBody,
   };
@@ -480,6 +481,7 @@ export const updateUpstream = async (c: CtxWithJson<typeof updateUpstreamBody, '
     proxyFallbackList: existing.proxyFallbackList,
     modelPrefix: existing.modelPrefix,
     hue: existing.hue,
+    timeoutSeconds: existing.timeoutSeconds,
   };
   if (body.name !== undefined) next = { ...next, name: body.name };
   if (body.enabled !== undefined) next = { ...next, enabled: body.enabled };
@@ -498,6 +500,7 @@ export const updateUpstream = async (c: CtxWithJson<typeof updateUpstreamBody, '
     next = { ...next, modelPrefix: result.value };
   }
   if (body.hue !== undefined) next = { ...next, hue: body.hue };
+  if (body.timeout_seconds !== undefined) next = { ...next, timeoutSeconds: body.timeout_seconds };
 
   let nextManualModels: UpstreamModelConfig[] | undefined;
   if (body.manual_models !== undefined && supportsManualModels(existing.kind)) {

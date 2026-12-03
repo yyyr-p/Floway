@@ -92,6 +92,7 @@ export const buildCopilotUpstreamRecord = (githubAccount: CopilotAccountFixture,
     proxyFallbackList: MOCKED_FETCH_EGRESS,
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     ...rest,
     config: overrideConfig ?? config,
   };
@@ -129,6 +130,7 @@ export const buildChatGPTUpstreamRecord = (overrides: Partial<UpstreamRecord> = 
     proxyFallbackList: MOCKED_FETCH_EGRESS,
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     ...rest,
     config: overrideConfig ?? config,
   };
@@ -170,6 +172,7 @@ export const buildCustomUpstreamRecord = (overrides: Partial<UpstreamRecord> = {
     proxyFallbackList: MOCKED_FETCH_EGRESS,
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     ...rest,
     config: overrideConfig ?? config,
   };

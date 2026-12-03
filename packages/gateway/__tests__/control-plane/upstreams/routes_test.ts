@@ -253,6 +253,7 @@ test('POST /api/upstreams/:id/list-models reads the saved config and publishes a
     proxyFallbackList: MOCKED_FETCH_EGRESS,
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
     config: { ...customConfig, apiKey: 'sk-refresh' },
     state: null,
   };
@@ -780,4 +781,33 @@ test('manual Ollama usage refresh commits activity and current balance together'
     assertEquals(state.usageProbe.observation.data.balance.included.balance_usd, 42);
   });
   assertEquals(paths.toSorted(), ['/api/balance', '/api/me', '/api/usage']);
+});
+
+test('POST and PATCH /api/upstreams persist, clear, and validate timeout_seconds', async () => {
+  const { repo, adminSession } = await setupAppTest();
+  await repo.upstreams.deleteAll();
+
+  const create = await requestApp('/api/upstreams', authed(adminSession, createBody({ timeout_seconds: 120 })));
+  assertEquals(create.status, 201);
+  const created = await create.json() as JsonObject;
+  assertEquals(created.timeout_seconds, 120);
+  assertEquals((await repo.upstreams.getById(created.id))?.timeoutSeconds, 120);
+
+  const clear = await requestApp(`/api/upstreams/${created.id}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', 'x-floway-session': adminSession },
+    body: JSON.stringify({ timeout_seconds: null }),
+  });
+  assertEquals(clear.status, 200);
+  assertEquals(((await clear.json()) as JsonObject).timeout_seconds, null);
+  assertEquals((await repo.upstreams.getById(created.id))?.timeoutSeconds, null);
+
+  for (const invalid of [0, -1, 1.5, 3601]) {
+    const res = await requestApp(`/api/upstreams/${created.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', 'x-floway-session': adminSession },
+      body: JSON.stringify({ timeout_seconds: invalid }),
+    });
+    assertEquals(res.status, 400);
+  }
 });

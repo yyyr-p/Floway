@@ -34,6 +34,7 @@ const serializeBase = (upstream: UpstreamRecord) => ({
     : { id: entry.id, colos: [...entry.colos] }),
   model_prefix: upstream.modelPrefix === null ? null : clone(upstream.modelPrefix),
   hue: upstream.hue,
+  timeout_seconds: upstream.timeoutSeconds,
 });
 
 const stateless = (upstream: UpstreamRecord): null => {
@@ -210,6 +211,7 @@ const blueprintBase = (kind: UpstreamKind) => ({
   disabled_public_model_ids: [] as string[],
   proxy_fallback_list: [] as ProxyFallbackEntry[],
   model_prefix: null,
+  timeout_seconds: null,
 });
 
 export const blueprintUpstreamRecord = (kind: UpstreamKind): BlueprintSerializedUpstreamRecord => {

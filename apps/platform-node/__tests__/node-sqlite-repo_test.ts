@@ -103,6 +103,7 @@ test('repository JSON codecs round-trip upstream, alias, and OpenAI Responses st
     proxyFallbackList: [],
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
   };
   const inserted = await repo.upstreams.insert({ upstream: upstreamRecord });
   if (inserted === null) throw new Error('expected upstream fixture insert');

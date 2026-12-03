@@ -327,3 +327,30 @@ describe('fetchOnStream — writer-lock release on rejected calls', () => {
     }).not.toThrow();
   });
 });
+
+describe('fetchOnStream — abort signal while waiting for response headers', () => {
+  it('cancels the response reader and rejects with the abort reason', async () => {
+    const cancel = vi.fn();
+    const readable = new ReadableStream<Uint8Array>({
+      cancel,
+    });
+    const writable = new WritableStream<Uint8Array>({
+      write() {},
+    });
+    const controller = new AbortController();
+    const reason = new Error('upstream timed out');
+
+    const promise = fetchOnStream(
+      { readable, writable },
+      { method: 'GET', path: '/', headers: [] },
+      undefined,
+      undefined,
+      controller.signal,
+    );
+    await new Promise(resolve => setTimeout(resolve, 0));
+    controller.abort(reason);
+
+    await expect(promise).rejects.toBe(reason);
+    expect(cancel).toHaveBeenCalledWith(reason);
+  });
+});

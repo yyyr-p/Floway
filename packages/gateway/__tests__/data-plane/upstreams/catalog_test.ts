@@ -148,6 +148,7 @@ test('disabledPublicModelIds hides models from the catalog and routing, per upst
     proxyFallbackList: [],
     modelPrefix: null,
     hue: 210,
+    timeoutSeconds: null,
   });
   const toManual = (models: { upstreamModelId: string; publicModelId?: string }[]): UpstreamModelConfig[] =>
     models.map(m => ({ ...m, kind: 'chat', endpoints: { openaiChatCompletions: {} } }));

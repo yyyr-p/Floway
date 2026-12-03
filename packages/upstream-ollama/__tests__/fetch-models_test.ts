@@ -20,6 +20,7 @@ const config: OllamaUpstreamConfig = assertOllamaUpstreamRecord({
   proxyFallbackList: [],
   modelPrefix: null,
   hue: 210,
+  timeoutSeconds: null,
 }).config;
 
 const tagsBody = {
