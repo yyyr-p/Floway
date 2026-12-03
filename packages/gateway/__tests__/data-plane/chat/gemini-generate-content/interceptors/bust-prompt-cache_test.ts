@@ -34,7 +34,7 @@ test('prepends random hex into systemInstruction when present and strips cachedC
 
   assertEquals('cachedContent' in first, false);
   assertEquals(first.systemInstruction?.parts?.length, 1);
-  assertEquals(/^[0-9a-f]{16}\ntop system$/.test(first.systemInstruction?.parts?.[0]?.text ?? ''), true);
+  assertEquals(/^<!-- ignore: [0-9a-f]{16} -->\ntop system$/.test(first.systemInstruction?.parts?.[0]?.text ?? ''), true);
   assertEquals(first.systemInstruction?.parts?.[0]?.text === second.systemInstruction?.parts?.[0]?.text, false);
   assertEquals(first.contents[0]!.parts?.[0]?.text, 'hello');
 });
@@ -53,6 +53,6 @@ test('falls back to first non-model content when systemInstruction is absent and
   await withPromptCacheBusted(invocation, gatewayCtx, okEvents);
 
   assertEquals(invocation.payload.contents[0]!.parts?.length, 2);
-  assertEquals(/^[0-9a-f]{16}$/.test(invocation.payload.contents[0]!.parts?.[0]?.text ?? ''), true);
+  assertEquals(/^<!-- ignore: [0-9a-f]{16} -->$/.test(invocation.payload.contents[0]!.parts?.[0]?.text ?? ''), true);
   assertEquals(invocation.payload.contents[0]!.parts?.[1]?.inlineData?.mimeType, 'image/png');
 });

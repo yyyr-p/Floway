@@ -6,8 +6,12 @@ export const generatePromptCacheBustHex = (byteLength = DEFAULT_NONCE_BYTES): st
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 };
 
-export const prependHexToText = (text: string, hex: string): string =>
-  text.length > 0 ? `${hex}\n${text}` : hex;
+export const formatPromptCacheBustNonce = (hex: string): string => `<!-- ignore: ${hex} -->`;
+
+export const prependHexToText = (text: string, hex: string): string => {
+  const marker = formatPromptCacheBustNonce(hex);
+  return text.length > 0 ? `${marker}\n${text}` : marker;
+};
 
 export const prependHexToParts = <TPart>(
   parts: readonly TPart[],
@@ -20,7 +24,7 @@ export const prependHexToParts = <TPart>(
     const updated = prependToTextPart(first, hex);
     if (updated !== undefined) return [updated, ...parts.slice(1)];
   }
-  return [toTextPart(hex), ...parts];
+  return [toTextPart(formatPromptCacheBustNonce(hex)), ...parts];
 };
 
 export const prependHexToStringOrParts = <TPart>(
